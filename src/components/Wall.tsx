@@ -41,7 +41,7 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
 
   const turn = -p * STEP * (COLS - 1);
   const front = Math.round(p * (COLS - 1));
-  const shown = cols[(front + 4) % COLS]; // the middle row is offset by 4 covers
+  const shown = cols[front];
 
   // Turning to column i = scrolling to its share of the section.
   const turnTo = (i: number) => {
@@ -70,7 +70,7 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
           <div className="wall-sphere" style={{ transform: `rotateY(${turn}deg)` }}>
             {ROWS.flatMap((lat, row) =>
               cols.map((_, i) => {
-                const it = cols[(i + row * 4) % COLS];
+                const it = cols[(i + (row - 1) * 4 + COLS) % COLS]; // the middle row runs in chart order
                 const facing = row === 1 && i === front;
                 return (
                   <Link
@@ -94,7 +94,7 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
         <ul className="visually-hidden">
           {items.map((it, i) => (
             <li key={it.href}>
-              <Link href={it.href} onFocus={() => turnTo((i - 4 + COLS) % COLS)}>
+              <Link href={it.href} onFocus={() => turnTo(i)}>
                 {it.title}, {it.caption}
               </Link>
             </li>

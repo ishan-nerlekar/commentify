@@ -18,16 +18,21 @@ const core = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** The Spotify album that is this chart entry: same title at its core, and an artist in common unless it's a compilation. */
+/**
+ * The Spotify album that is this chart entry: the same title at its core, by a shared artist. A title that only starts
+ * the same ("Dhurandhar" vs "Dhurandhar The Revenge") counts only with a shared artist, and a compilation only on an exact title.
+ */
 export function matchAlbum(name: string, artist: string, hits: Hit[]): Hit | null {
   const want = core(name);
+  if (!want) return null;
+  const various = artist === "Various Artists";
   const artists = artist.toLowerCase().split(/,|&/).map((a) => a.trim()).filter(Boolean);
+  const shares = (h: Hit) => artists.some((a) => h.artists.toLowerCase().includes(a));
+  const exact = hits.filter((h) => core(h.name) === want);
   return (
-    hits.find((h) => {
-      const got = core(h.name);
-      if (!want || !(got === want || got.startsWith(want) || want.startsWith(got))) return false;
-      return artist === "Various Artists" || artists.some((a) => h.artists.toLowerCase().includes(a));
-    }) ?? null
+    exact.find((h) => various || shares(h)) ??
+    (various ? null : hits.find((h) => shares(h) && (core(h.name).startsWith(want) || want.startsWith(core(h.name))))) ??
+    null
   );
 }
 

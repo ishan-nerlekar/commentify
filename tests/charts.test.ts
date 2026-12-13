@@ -11,7 +11,8 @@ describe("matchAlbum", () => {
 
   it("needs an artist in common, except for compilations", () => {
     expect(matchAlbum("Area 51", "Cheema Y & Gur Sidhu", [hit("Area 51", "Someone Else"), hit("Area 51", "Gur Sidhu, Cheema Y")])?.artists).toBe("Gur Sidhu, Cheema Y");
-    expect(matchAlbum("Dhurandhar (Original Motion Picture Soundtrack)", "Various Artists", [hit("Dhurandhar", "Shashwat Sachdev")])?.id).toBe("Dhurandhar");
+    expect(matchAlbum("Dhurandhar (Original Motion Picture Soundtrack)", "Various Artists", [hit("Dhurandhar Bhimrao Ambedkar Geete", "X"), hit("Dhurandhar", "Shashwat Sachdev")])?.id).toBe("Dhurandhar");
+    expect(matchAlbum("Dhurandhar (Original Motion Picture Soundtrack)", "Various Artists", [hit("Dhurandhar Bhimrao Ambedkar Geete", "X")])).toBeNull();
   });
 
   it("returns nothing when no title matches", () => {
