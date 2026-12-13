@@ -55,17 +55,21 @@ export function combine(charts: Entry[][]): Entry[] {
 /** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Empty if no chart can be read. */
 export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
   "use cache";
-  const charts = await Promise.all(
-    STORES.map(async (store) => {
+  // One store at a time with one retry: Apple turns away bursts, and a chart missing big markets isn't worldwide.
+  const charts: Entry[][] = [];
+  for (const store of STORES)
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch(feed(store, kind));
-        return res.ok ? (((await res.json())?.feed?.results ?? []) as Entry[]) : [];
-      } catch {
-        return [];
-      }
-    }),
-  );
-  const entries = combine(charts.filter((c) => c.length));
+        if (res.ok) {
+          const results = ((await res.json())?.feed?.results ?? []) as Entry[];
+          if (results.length) charts.push(results);
+          break;
+        }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  const entries = combine(charts);
   if (!entries.length) {
     cacheLife({ stale: 30, revalidate: 60, expire: 120 }); // try again soon
     return [];
@@ -83,8 +87,8 @@ export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
     );
     found.push(...batch.filter((a): a is ChartItem => !!a));
   }
-  // Too few matches means Spotify search was failing: retry soon instead of keeping it for an hour.
-  if (found.length < Math.min(4, limit)) cacheLife({ stale: 30, revalidate: 60, expire: 120 });
+  // Too few matches or stores means something was failing: retry soon instead of keeping it for an hour.
+  if (found.length < Math.min(4, limit) || charts.length < STORES.length - 2) cacheLife({ stale: 30, revalidate: 60, expire: 120 });
   else cacheLife("hours");
   return found.slice(0, limit);
 }
