@@ -29,7 +29,7 @@ npm run build
 2. **Google sign-in** — in Google Cloud Console, create an OAuth client (Web application) with these authorized redirect URIs:
    - `http://localhost:3000/api/auth/callback/google`
    - `https://<your domain>/api/auth/callback/google`
-3. **Database** — in your Vercel project, add Neon from the Marketplace. It sets `DATABASE_URL`. Run the migration once: `DATABASE_URL=... npx drizzle-kit migrate`.
+3. **Database** — in your Vercel project, add Neon from the Marketplace. It sets `DATABASE_URL`. Migrations run on every Vercel build (`vercel.json`), so there's nothing to run by hand.
 4. **Vercel env vars** — everything in `.env.example`. Generate `BETTER_AUTH_SECRET` with `openssl rand -base64 32`. Set `BETTER_AUTH_URL` to your production URL. Put your own email in `ADMIN_EMAILS` to delete any comment.
 
 ## Rules the code enforces
