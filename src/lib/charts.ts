@@ -77,6 +77,7 @@ export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
       entries.slice(i, i + 3).map(async (e, j) => {
         const r = await search(`${core(e.name)} ${e.artistName.split(/,|&/)[0]}`);
         const hit = r.ok ? matchHit(e.name, e.artistName, kind === "albums" ? r.albums : r.tracks) : null;
+        if (!hit) console.warn(`chart ${kind}: no Spotify match for "${e.name}" by ${e.artistName}`, r.ok ? (kind === "albums" ? r.albums : r.tracks).slice(0, 3).map((h) => `${h.name} / ${h.artists}`) : r.reason);
         return hit && { id: hit.id, title: hit.name, image: hit.image, rank: i + j + 1 };
       }),
     );
