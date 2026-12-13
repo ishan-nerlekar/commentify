@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Masthead } from "@/components/Masthead";
+import { RoomLight } from "@/components/RoomLight";
 import { SongCards } from "@/components/SongCards";
 import { db } from "@/lib/db";
 import { profileByHandle } from "@/lib/picks";
@@ -17,6 +18,9 @@ export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Pr
 export default function Page(props: PageProps<"/u/[handle]">) {
   return (
     <div className="room">
+      <Suspense fallback={null}>
+        <RoomLight params={props.params} />
+      </Suspense>
       <Suspense fallback={<header className="masthead" />}>
         <Masthead />
       </Suspense>

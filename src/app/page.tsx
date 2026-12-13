@@ -7,7 +7,7 @@ import { Masthead } from "@/components/Masthead";
 import { SongCards } from "@/components/SongCards";
 import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
-import { SignInButton } from "@/components/SignIn";
+import { Opening } from "@/components/Opening";
 import { Twin } from "@/components/Twin";
 import { CoverArc } from "@/components/CoverArc";
 import { db } from "@/lib/db";
@@ -47,23 +47,29 @@ export default function Home(props: PageProps<"/">) {
         <Suspense fallback={<p className="empty">Loading what people are talking about…</p>}>
           <Trending />
         </Suspense>
-        <section aria-labelledby="find">
+        <section aria-labelledby="find" className="split">
           <h2 id="find" className="section-title">
             Find any song
           </h2>
-          <Suspense fallback={<SongSearch q="" />}>
-            <Query {...props} />
-          </Suspense>
-          <p className="hint">
-            On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its comments.
-          </p>
+          <div>
+            <Suspense fallback={<SongSearch q="" />}>
+              <Query {...props} />
+            </Suspense>
+            <p className="hint">
+              On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its comments.
+            </p>
+          </div>
         </section>
-        <p className="footer">
-          <Link href="/privacy" className="link">
-            Privacy
-          </Link>
-        </p>
       </main>
+      <footer className="colophon">
+        <p className="colophon-mark" aria-hidden>
+          Cuenote
+        </p>
+        <p className="colophon-links">
+          <span>Notes pinned to the second, on every song on Spotify.</span>
+          <Link href="/privacy">Privacy</Link>
+        </p>
+      </footer>
     </div>
   );
 }
@@ -72,14 +78,7 @@ export default function Home(props: PageProps<"/">) {
 async function Personal() {
   const viewer = await getViewer();
   const mine = viewer ? await getPicks(db, viewer.id) : [];
-  if (!viewer)
-    return (
-      <div className="hero">
-        <h1 className="home-title">Pick 4 songs you&apos;d play on repeat.</h1>
-        <p className="lede">Then find the stranger whose ears match yours, and hear what everyone felt at every second of your songs.</p>
-        <SignInButton label="Continue with Google" />
-      </div>
-    );
+  if (!viewer) return <Opening />;
   if (!mine.length)
     return (
       <div className="hero">
@@ -160,10 +159,11 @@ async function AlsoLoved() {
   );
 }
 
-/** The page takes its light from this week's most-discussed cover. */
+/** The page takes its light from today's song, or this week's most-discussed cover. */
 async function Ambient() {
   await io();
-  const [first] = await mostDiscussed(db, 7, 1);
+  const sotd = await songOfTheDay(db);
+  const [first] = sotd ? [{ type: "track" as const, id: sotd }] : await mostDiscussed(db, 7, 1);
   const item = first ? await getItem(first.type, first.id) : null;
   if (!item?.thumbnail) return null;
   const palette = await getPalette(item.thumbnail);

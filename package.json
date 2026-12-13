@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/bodoni-moda": "^5.3.1",
+    "@fontsource-variable/host-grotesk": "^5.3.1",
     "@fontsource/archivo-narrow": "^5.3.1",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",

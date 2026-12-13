@@ -62,25 +62,29 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
       {item?.thumbnail && <img className="ambient" src={item.thumbnail} alt="" aria-hidden />}
       <Masthead />
       <PlayerProvider target={t} moments={moments} heat={heat}>
-        <header className="room-head">
-          {item?.thumbnail && <img className="cover" src={item.thumbnail} alt="" width={240} height={240} />}
-          <div>
-            <h1 className="item-title">{title}</h1>
-            <a className="link" href={spotifyUrl(t)}>
-              Open in Spotify
-            </a>
-            {viewer?.isAdmin && t.type === "track" && <SongOfDayButton trackId={t.id} />}
+        <div className="song-layout">
+          <header className="song-side">
+            {item?.thumbnail && <img className="cover" src={item.thumbnail} alt="" width={640} height={640} />}
+            <PlayerSlot target={t} title={title} />
+          </header>
+          <div className="stage">
+            <div className="song-title-block">
+              <h1 className="item-title">{title}</h1>
+              <p className="song-links">
+                <a className="link" href={spotifyUrl(t)}>
+                  Open in Spotify
+                </a>
+                {viewer?.isAdmin && t.type === "track" && <SongOfDayButton trackId={t.id} />}
+              </p>
+            </div>
+            <Timeline />
+            {myPick && <MySecond initial={myPick.atMs ?? null} />}
+            {t.type === "track" && <Reactions signedIn={!!viewer} />}
+            <NowPlaying top={pinned ?? top} />
           </div>
-        </header>
-        <div className="stage">
-          <PlayerSlot target={t} title={title} />
-          <Timeline />
-          {myPick && <MySecond initial={myPick.atMs ?? null} />}
-          {t.type === "track" && <Reactions signedIn={!!viewer} />}
-          <NowPlaying top={pinned ?? top} />
         </div>
         {t.type === "track" && (moments.length > 0 || heat.length > 0) && <SongScroll cover={item?.thumbnail ?? null} />}
-        <main className="thread">
+        <main className="thread song-thread">
           <Comments key={t.id} target={t} initial={initial} total={total} viewer={viewer} pinned={pinned} />
         </main>
       </PlayerProvider>

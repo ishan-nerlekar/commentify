@@ -183,3 +183,8 @@ export function suggestHandle(name: string): string {
     .slice(0, 20);
   return s.length >= 3 ? s : "listener";
 }
+
+/** The latest notes pinned to a second, for the ticker along the bottom of every page. */
+export async function recentNotes(db: DB, limit = 12): Promise<CommentView[]> {
+  return selectView(db).where(isNotNull(comments.atMs)).orderBy(desc(comments.createdAt)).limit(limit);
+}
