@@ -37,6 +37,11 @@ export function SongSearch({ q: initial }: { q: string }) {
         maxLength={250}
       />
       <button className="button">Search</button>
+      {s.loading && (
+        <p className="suggestions muted suggest-status" role="status">
+          Searching…
+        </p>
+      )}
       {s.items.length > 0 && (
         <ul className="suggestions" id="q-list" role="listbox" aria-label="Suggestions">
           {s.items.map((h, i) => (
@@ -49,7 +54,7 @@ export function SongSearch({ q: initial }: { q: string }) {
               onMouseEnter={() => s.setActive(i)}
               onMouseDown={(e) => {
                 e.preventDefault(); // keep focus so blur doesn't close the list first
-                router.push(`/${h.type}/${h.id}`);
+                s.pick(h);
               }}
             >
               {h.image ? <img src={h.image} alt="" width={44} height={44} /> : <span className="cover-blank" />}

@@ -87,6 +87,7 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
           {error}
         </p>
       )}
+      {s.loading && <p className="muted suggest-status">Searching…</p>}
       {hits.length > 0 && (
         <ul className="pick-hits" id="pick-list" role="listbox" aria-label="Songs">
           {hits.map((h, i) => {
@@ -98,7 +99,7 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
                   tabIndex={-1}
                   className={`hit${on ? " on" : ""}${i === s.active ? " active" : ""}`}
                   onMouseEnter={() => s.setActive(i)}
-                  onClick={() => pick(h)}
+                  onClick={() => s.pick(h)}
                   disabled={!on && chosen.length === 3}
                 >
                   {h.image ? <img src={h.image} alt="" width={56} height={56} /> : <span className="cover-blank" />}

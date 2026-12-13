@@ -7,9 +7,7 @@ import { deleteComment, listComments, postComment, setHandle, toggleLike, type C
 import { savePicks, setSongOfTheDay, type Pick } from "@/lib/picks";
 import { alsoFelt, react } from "@/lib/reactions";
 import { adminEmails, getViewer } from "@/lib/session";
-import { search } from "@/lib/spotify/cached";
 import { isSpotifyId, isTargetType, type Target } from "@/lib/spotify/links";
-import type { Hit } from "@/lib/spotify/search";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validTarget = (t: Target) => isTargetType(t?.type) && isSpotifyId(t?.id);
@@ -57,14 +55,6 @@ export async function setHandleAction(handle: string) {
   const viewer = await getViewer();
   if (!viewer) return { ok: false as const, error: "Reload the page and try again." };
   return setHandle(db, viewer.id, String(handle ?? ""));
-}
-
-/** Suggestions as you type: songs, plus albums when asked. */
-export async function suggest(q: string, withAlbums = false): Promise<{ tracks: Hit[]; albums: Hit[] }> {
-  const query = String(q ?? "").trim().slice(0, 250);
-  if (query.length < 2) return { tracks: [], albums: [] };
-  const r = await search(query);
-  return r.ok ? { tracks: r.tracks, albums: withAlbums ? r.albums.slice(0, 3) : [] } : { tracks: [], albums: [] };
 }
 
 export async function savePicksAction(input: Pick[]) {

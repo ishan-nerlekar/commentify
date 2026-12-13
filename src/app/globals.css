@@ -1194,3 +1194,13 @@ img {
 .suggestions .hit.active {
   background: color-mix(in srgb, var(--glow) 18%, transparent);
 }
+
+.suggest-status {
+  margin: 14px 0 0;
+  font-size: 0.95rem;
+}
+
+.suggestions.suggest-status {
+  margin: 0;
+  padding: 12px 14px;
+}
