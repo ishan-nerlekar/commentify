@@ -10,12 +10,13 @@ import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
 import { Twin } from "@/components/Twin";
 import { Wall } from "@/components/Wall";
+import { topAlbums } from "@/lib/charts";
 import { db } from "@/lib/db";
 import { deckTracks } from "@/lib/deck";
 import { mostDiscussed, topToday } from "@/lib/comments";
 import { clock, count } from "@/lib/format";
 import { getItem, search } from "@/lib/spotify/cached";
-import { alsoPicked, getPicks, hottestMoments, songOfTheDay } from "@/lib/picks";
+import { alsoPicked, getPicks, songOfTheDay } from "@/lib/picks";
 import { getViewer } from "@/lib/session";
 import { parseSpotifyLink } from "@/lib/spotify/links";
 import type { Hit } from "@/lib/spotify/search";
@@ -145,26 +146,20 @@ async function Personal() {
   );
 }
 
-/** The week's most-discussed covers on a wall that turns as you scroll. */
+/** India's most-played albums this week on a wall that turns as you scroll, with their note counts here. */
 async function Rotation() {
   await io(); // live data, never part of the prerendered shell
-  const discussed = await mostDiscussed(db, 7, 12);
-  if (discussed.length < 4) return null;
-  const [items, moments] = await Promise.all([
-    Promise.all(discussed.map((d) => getItem(d.type, d.id))),
-    hottestMoments(
-      db,
-      discussed.filter((d) => d.type === "track").map((d) => d.id),
-    ),
-  ]);
+  const [chart, discussed] = await Promise.all([topAlbums(), mostDiscussed(db, 7, 100)]);
+  if (chart.length < 4) return null;
+  const notes = new Map(discussed.filter((d) => d.type === "album").map((d) => [d.id, d.count]));
   return (
     <Wall
-      title="On rotation this week"
-      items={discussed.map((d, i) => ({
-        href: `/${d.type}/${d.id}`,
-        title: items[i]?.title ?? "Untitled",
-        image: items[i]?.thumbnail ?? null,
-        caption: `${count(d.count, "note").toUpperCase()}${moments[d.id] ? `  HOT AT ${clock(moments[d.id].atMs)}` : ""}`,
+      title="Top albums in India this week"
+      items={chart.map((a) => ({
+        href: `/album/${a.id}`,
+        title: a.title,
+        image: a.image,
+        caption: `NO. ${a.rank}${notes.get(a.id) ? `  ${count(notes.get(a.id)!, "note").toUpperCase()}` : ""}`,
       }))}
     />
   );
