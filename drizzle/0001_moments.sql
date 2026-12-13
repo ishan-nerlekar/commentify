@@ -1,0 +1,1 @@
+ALTER TABLE "comments" ADD COLUMN "at_ms" integer;
