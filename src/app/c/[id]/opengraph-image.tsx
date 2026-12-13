@@ -5,7 +5,7 @@ import { getItem, getPalette } from "@/lib/spotify/cached";
 
 export const size = cardSize;
 export const contentType = "image/png";
-export const alt = "A comment on Commentify";
+export const alt = "A comment on Hookline";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -44,7 +44,7 @@ export async function renderCard(item: Item | null, comment: CommentView | null,
             )}
             <div style={{ display: "flex", justifyContent: "space-between", opacity: 0.85 }}>
               <span>{clip(item?.title ?? "", 28)}</span>
-              <span style={{ fontWeight: 700 }}>Commentify</span>
+              <span style={{ fontWeight: 700 }}>Hookline</span>
             </div>
           </div>
         </div>

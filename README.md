@@ -1,4 +1,4 @@
-# Commentify
+# Hookline
 
 Every song and album on Spotify, with a comment section that plays along. Comments can be pinned to a second of the song; press play on the page and they surface as the song reaches them, with a timeline of every pinned moment. Likes, Top and Newest, share cards for X, and a home page of what's being discussed.
 
@@ -6,7 +6,7 @@ Every song and album on Spotify, with a comment section that plays along. Commen
 
 - **Swap the domain** in any Spotify link: `open.spotify.com/track/<id>` → `<your domain>/track/<id>` (also `/album/<id>`; `?si=` and `/intl-xx/` are handled).
 - **Paste a link** (or search) in the box on the home page.
-- **Android share menu:** install the site from Chrome's menu, then share a song from Spotify to Commentify.
+- **Android share menu:** install the site from Chrome's menu, then share a song from Spotify to Hookline.
 
 ## Run it locally
 

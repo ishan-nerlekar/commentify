@@ -7,7 +7,7 @@ export async function Masthead() {
   return (
     <header className="masthead">
       <Link href="/" className="wordmark">
-        Commentify
+        Hookline
       </Link>
       <div className="account">
         {viewer ? (

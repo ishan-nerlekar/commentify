@@ -11,7 +11,7 @@ export default async function Icon() {
     (
       <div style={{ display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", background: "#13121e" }}>
         <div style={{ display: "flex", width: 330, height: 330, borderRadius: 999, background: "#8f86f5", alignItems: "center", justifyContent: "center", color: "#13121e", fontSize: 150, fontWeight: 700, fontFamily: "Archivo Narrow" }}>
-          C
+          H
         </div>
       </div>
     ),
