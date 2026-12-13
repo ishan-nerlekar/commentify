@@ -39,6 +39,11 @@ export default function Home(props: PageProps<"/">) {
         <Suspense fallback={<p className="empty">Loading what people are talking about…</p>}>
           <Trending />
         </Suspense>
+        <p className="footer">
+          <Link href="/privacy" className="link">
+            Privacy
+          </Link>
+        </p>
       </main>
     </div>
   );
