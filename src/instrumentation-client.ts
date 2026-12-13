@@ -1,4 +1,5 @@
 import { initBotId } from "botid/client/core";
 
-// Every POST: guest sign-up (/api/auth/sign-in/anonymous) and the server actions on any page.
-initBotId({ protect: [{ path: "/*", method: "POST" }] });
+// Only guest sign-up is checked: every write needs a session, and writes are rate-limited per account.
+// shortcut: protecting every POST made all server actions wait on the challenge; add routes here one at a time.
+initBotId({ protect: [{ path: "/api/auth/sign-in/anonymous", method: "POST" }] });

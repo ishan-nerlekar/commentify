@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { EditPicks, ShareMine } from "@/components/Mine";
 import { Masthead } from "@/components/Masthead";
 import { SongCards } from "@/components/SongCards";
+import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
 import { db } from "@/lib/db";
 import { mostDiscussed, topToday } from "@/lib/comments";
@@ -47,7 +48,7 @@ export default function Home(props: PageProps<"/">) {
           <h2 id="find" className="section-title">
             Find any song
           </h2>
-          <Suspense fallback={<SearchBox q="" />}>
+          <Suspense fallback={<SongSearch q="" />}>
             <Query {...props} />
           </Suspense>
           <p className="hint">
@@ -162,21 +163,9 @@ async function Ambient() {
   );
 }
 
-function SearchBox({ q }: { q: string }) {
-  return (
-    <form className="search" action="/" role="search">
-      <label htmlFor="q" className="visually-hidden">
-        Search a song or album, or paste a Spotify link
-      </label>
-      <input id="q" name="q" defaultValue={q} placeholder="Search a song or paste a Spotify link" autoComplete="off" maxLength={250} />
-      <button className="button">Search</button>
-    </form>
-  );
-}
-
 async function Query({ searchParams }: PageProps<"/">) {
   const q = (await searchParams).q;
-  return <SearchBox q={typeof q === "string" ? q : ""} />;
+  return <SongSearch q={typeof q === "string" ? q : ""} />;
 }
 
 async function Results({ searchParams }: PageProps<"/">) {
@@ -228,7 +217,7 @@ async function Trending() {
   await io(); // live data, never part of the prerendered shell
   const [discussed, top] = await Promise.all([mostDiscussed(db), topToday(db)]);
   if (!discussed.length && !top.length)
-    return <p className="empty">Quiet so far this week. Paste a link above and start the first thread.</p>;
+    return <p className="empty">Quiet so far this week. Find a song below and start the first thread.</p>;
   const items = await Promise.all(discussed.map((d) => getItem(d.type, d.id)));
   const topItems = await Promise.all(top.map((c) => getItem(c.targetType, c.targetId)));
   return (

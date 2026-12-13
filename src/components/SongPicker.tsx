@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { savePicksAction, searchSongs } from "@/app/actions";
+import { savePicksAction } from "@/app/actions";
 import { ensureGuest } from "@/lib/auth-client";
 import type { Hit } from "@/lib/spotify/search";
+import { useSuggest } from "./useSuggest";
 
 export type Picked = Pick<Hit, "id" | "name" | "artists" | "image">;
 
@@ -12,19 +13,19 @@ export type Picked = Pick<Hit, "id" | "name" | "artists" | "image">;
 export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDone?: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
   const [chosen, setChosen] = useState<Picked[]>(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, start] = useTransition();
 
-  useEffect(() => {
-    if (q.trim().length < 2) return;
-    const t = setTimeout(() => searchSongs(q).then(setHits), 250);
-    return () => clearTimeout(t);
-  }, [q]);
-
   const toggle = (h: Picked) =>
     setChosen((c) => (c.some((x) => x.id === h.id) ? c.filter((x) => x.id !== h.id) : c.length < 3 ? [...c, h] : c));
+  const pick = (h: Picked) => {
+    const adding = !chosen.some((c) => c.id === h.id) && chosen.length < 3;
+    toggle(h);
+    if (adding && chosen.length < 2) setQ(""); // clear the box for the next song
+  };
+  const s = useSuggest(q, { onPick: pick });
+  const hits = s.items;
 
   const save = () =>
     start(async () => {
@@ -58,7 +59,25 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
         <label htmlFor="pick-q" className="visually-hidden">
           Search for a song
         </label>
-        <input id="pick-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a song you love" autoComplete="off" maxLength={250} />
+        <input
+          id="pick-q"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            s.open();
+          }}
+          onFocus={s.open}
+          onKeyDown={s.onKeyDown}
+          role="combobox"
+          aria-expanded={hits.length > 0}
+          aria-controls="pick-list"
+          aria-autocomplete="list"
+          aria-activedescendant={s.active >= 0 ? `pick-${s.active}` : undefined}
+          aria-busy={s.loading}
+          placeholder="Search a song you love"
+          autoComplete="off"
+          maxLength={250}
+        />
         <button type="button" className="button" disabled={!chosen.length || saving} onClick={save}>
           {saving ? "Saving…" : chosen.length === 3 ? "These are my 3" : `Save (${chosen.length}/3)`}
         </button>
@@ -68,13 +87,20 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
           {error}
         </p>
       )}
-      {q.trim().length >= 2 && hits.length > 0 && (
-        <ul className="pick-hits">
-          {hits.map((h) => {
+      {hits.length > 0 && (
+        <ul className="pick-hits" id="pick-list" role="listbox" aria-label="Songs">
+          {hits.map((h, i) => {
             const on = chosen.some((c) => c.id === h.id);
             return (
-              <li key={h.id}>
-                <button type="button" className={on ? "hit on" : "hit"} aria-pressed={on} onClick={() => toggle(h)} disabled={!on && chosen.length === 3}>
+              <li key={h.id} id={`pick-${i}`} role="option" aria-selected={on}>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className={`hit${on ? " on" : ""}${i === s.active ? " active" : ""}`}
+                  onMouseEnter={() => s.setActive(i)}
+                  onClick={() => pick(h)}
+                  disabled={!on && chosen.length === 3}
+                >
                   {h.image ? <img src={h.image} alt="" width={56} height={56} /> : <span className="cover-blank" />}
                   <span>
                     <strong>{h.name}</strong>
