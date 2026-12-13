@@ -7,10 +7,10 @@ export function signIn() {
   return authClient.signIn.social({ provider: "google", callbackURL: `/welcome?next=${encodeURIComponent(next)}` });
 }
 
-export function SignInButton({ className = "button" }: { className?: string }) {
+export function SignInButton({ className = "button", label = "Sign in with Google" }: { className?: string; label?: string }) {
   return (
     <button type="button" className={className} onClick={signIn}>
-      Sign in with Google
+      {label}
     </button>
   );
 }

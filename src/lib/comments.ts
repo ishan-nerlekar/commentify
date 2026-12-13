@@ -68,7 +68,7 @@ async function recentCount(db: DB, userId: string, interval: string) {
 
 export async function postComment(
   db: DB,
-  author: { id: string; handle: string | null },
+  author: { id: string; handle: string | null; isAnonymous?: boolean },
   t: Target,
   raw: string,
   atMs?: number | null,
@@ -77,8 +77,10 @@ export async function postComment(
   const body = raw.trim();
   if (!body) return { ok: false, error: "Write something first." };
   if (body.length > MAX_LENGTH) return { ok: false, error: `Keep it under ${MAX_LENGTH} characters.` };
-  if ((await recentCount(db, author.id, "1 minute")) >= 5) return { ok: false, error: "You're posting fast. Wait a minute and try again." };
-  if ((await recentCount(db, author.id, "1 day")) >= 100) return { ok: false, error: "That's 100 comments today. Come back tomorrow." };
+  // Guest accounts are free to make, so they get tighter limits.
+  const [perMinute, perDay] = author.isAnonymous ? [3, 30] : [5, 100];
+  if ((await recentCount(db, author.id, "1 minute")) >= perMinute) return { ok: false, error: "You're posting fast. Wait a minute and try again." };
+  if ((await recentCount(db, author.id, "1 day")) >= perDay) return { ok: false, error: `That's ${perDay} comments today. Come back tomorrow.` };
   const [row] = await db
     .insert(comments)
     .values({ targetType: t.type, targetId: t.id, userId: author.id, body, atMs: t.type === "track" ? moment(atMs) : null })
@@ -87,7 +89,7 @@ export async function postComment(
 }
 
 /** Whole seconds within the first hour, or null. */
-function moment(atMs: number | null | undefined): number | null {
+export function moment(atMs: number | null | undefined): number | null {
   if (typeof atMs !== "number" || !Number.isFinite(atMs) || atMs < 0 || atMs > 3_600_000) return null;
   return Math.floor(atMs / 1000) * 1000;
 }

@@ -59,3 +59,40 @@ export async function renderCard(item: Item | null, comment: CommentView | null,
     },
   );
 }
+
+/** "@handle's 3 songs" (or a taste-match invite): three covers, each with its hottest moment. */
+export async function renderPicksCard(
+  headline: string,
+  songs: { title: string; thumbnail: string | null; moment: string | null }[],
+  p: Palette = defaultPalette,
+) {
+  const [bold, regular] = await fonts;
+  return new ImageResponse(
+    (
+      <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: 56, backgroundColor: p.bg, backgroundImage: `radial-gradient(circle at 0% 0%, ${p.glow}55, transparent 60%)`, color: "#f4f2f7", fontFamily: "Archivo Narrow" }}>
+        <div style={{ display: "flex", fontSize: 64, fontWeight: 700, lineHeight: 1 }}>{clip(headline, 40)}</div>
+        <div style={{ display: "flex", marginTop: 40, flex: 1 }}>
+          {songs.slice(0, 3).map((s, i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", width: 340, marginRight: 30 }}>
+              {s.thumbnail ? (
+                <img src={s.thumbnail} width={340} height={340} style={{ borderRadius: 6 }} alt="" />
+              ) : (
+                <div style={{ width: 340, height: 340, background: p.surface, borderRadius: 6 }} />
+              )}
+              <div style={{ display: "flex", marginTop: 14, fontSize: 30, fontWeight: 700 }}>{clip(s.title, 22)}</div>
+              {s.moment && <div style={{ display: "flex", marginTop: 4, fontSize: 24, color: p.glow }}>{clip(s.moment, 30)}</div>}
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", fontSize: 28, fontWeight: 700, opacity: 0.85 }}>Cuenote</div>
+      </div>
+    ),
+    {
+      ...cardSize,
+      fonts: [
+        { name: "Archivo Narrow", data: bold, weight: 700, style: "normal" },
+        { name: "Archivo Narrow", data: regular, weight: 400, style: "normal" },
+      ],
+    },
+  );
+}

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { deleteAction, likeAction, loadComments, postAction } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { deleteAction, likeAction, loadComments, postAction, setHandleAction } from "@/app/actions";
+import { ensureGuest } from "@/lib/auth-client";
 import type { CommentView } from "@/lib/comments";
-import { clock, count, timeAgo } from "@/lib/format";
+import { clock, count, randomHandle, timeAgo } from "@/lib/format";
 import type { Target } from "@/lib/spotify/links";
 import type { Viewer } from "@/lib/session";
 import { usePlayer } from "./Listening";
-import { signIn } from "./SignIn";
 
 const PAGE = 20;
 const MAX = 500;
@@ -96,26 +97,17 @@ export function Comments({ target, initial, total: initialTotal, viewer, pinned 
 }
 
 function Composer({ target, viewer, onPosted }: { target: Target; viewer: Viewer | null; onPosted: (c: CommentView) => void }) {
+  const router = useRouter();
   const player = usePlayer();
   const [body, setBody] = useState("");
+  // No account needed: a guest picks a handle right here, the first time they post.
+  const [handle, setHandle] = useState(viewer?.handle ?? null);
+  const [draftHandle, setDraftHandle] = useState(randomHandle);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
   // The moment you started typing, if the song was playing then.
   const [stamp, setStamp] = useState<number | null>(null);
   const canStamp = target.type === "track" && !!player?.started;
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  if (!viewer)
-    return (
-      <button className="composer composer-signin" onClick={signIn}>
-        Sign in with Google to comment
-      </button>
-    );
-  if (!viewer.handle)
-    return (
-      <a className="composer composer-signin" href={`/welcome?next=${encodeURIComponent(`/${target.type}/${target.id}`)}`}>
-        Pick a handle to comment
-      </a>
-    );
 
   return (
     <form
@@ -123,17 +115,30 @@ function Composer({ target, viewer, onPosted }: { target: Target; viewer: Viewer
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
+          if (!handle) {
+            await ensureGuest();
+            const h = await setHandleAction(draftHandle);
+            if (!h.ok) return setError(h.error);
+            setHandle(draftHandle.trim().replace(/^@/, "").toLowerCase());
+          }
           const r = await postAction(target, body, stamp);
-          if (r.ok) {
-            onPosted(r.comment);
-            player?.addMoment(r.comment);
-            setBody("");
-            setStamp(null);
-            setError(null);
-          } else setError(r.error);
+          if (!r.ok) return setError(r.error);
+          onPosted(r.comment);
+          player?.addMoment(r.comment);
+          if (r.alsoFelt) player?.say(`${count(r.alsoFelt, "person", "people")} felt this at ${clock(r.comment.atMs!)} too`);
+          setBody("");
+          setStamp(null);
+          setError(null);
+          if (!viewer) router.refresh();
         });
       }}
     >
+      {!handle && (
+        <div className="handle-row">
+          <label htmlFor="handle">Comment as @</label>
+          <input id="handle" value={draftHandle} onChange={(e) => setDraftHandle(e.target.value)} maxLength={21} autoComplete="off" />
+        </div>
+      )}
       <label htmlFor="body" className="visually-hidden">
         Add a comment
       </label>
@@ -142,7 +147,7 @@ function Composer({ target, viewer, onPosted }: { target: Target; viewer: Viewer
         value={body}
         maxLength={MAX}
         rows={2}
-        placeholder={`Add a comment as @${viewer.handle}`}
+        placeholder={handle ? `Add a comment as @${handle}` : "What does this song do to you?"}
         onChange={(e) => {
           if (!body && canStamp && stamp === null) setStamp(player!.position);
           setBody(e.target.value);
@@ -175,15 +180,17 @@ function Composer({ target, viewer, onPosted }: { target: Target; viewer: Viewer
 
 function Comment({ c, viewer, onChange, onRemove }: { c: CommentView; viewer: Viewer | null; onChange: (p: Partial<CommentView>) => void; onRemove: () => void }) {
   const player = usePlayer();
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const canDelete = viewer && (viewer.id === c.userId || viewer.isAdmin);
 
   async function like() {
-    if (!viewer) return signIn();
+    if (!viewer) await ensureGuest();
     const optimistic = { likedByViewer: !c.likedByViewer, likeCount: c.likeCount + (c.likedByViewer ? -1 : 1) };
     onChange(optimistic);
     const r = await likeAction(c.id);
     onChange(r ? { likedByViewer: r.liked, likeCount: r.likeCount } : { likedByViewer: c.likedByViewer, likeCount: c.likeCount });
+    if (!viewer) router.refresh();
   }
 
   async function share() {

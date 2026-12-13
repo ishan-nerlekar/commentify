@@ -2,12 +2,17 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { EditPicks, ShareMine } from "@/components/Mine";
 import { Masthead } from "@/components/Masthead";
+import { SongCards } from "@/components/SongCards";
+import { SongPicker } from "@/components/SongPicker";
 import { db } from "@/lib/db";
 import { mostDiscussed, topToday } from "@/lib/comments";
 import { clock, count } from "@/lib/format";
 import { getItem, getPalette, search } from "@/lib/spotify/cached";
 import { paletteVars } from "@/lib/palette";
+import { alsoPicked, getPicks, hottestMoments, songOfTheDay } from "@/lib/picks";
+import { getViewer } from "@/lib/session";
 import { parseSpotifyLink } from "@/lib/spotify/links";
 import type { Hit } from "@/lib/spotify/search";
 
@@ -22,23 +27,33 @@ export default function Home(props: PageProps<"/">) {
       <Suspense fallback={<header className="masthead" />}>
         <Masthead />
       </Suspense>
-      <div className="hero">
-        <h1 className="home-title">Hear what everyone felt at 2:10.</h1>
-        <p className="lede">Comments pinned to the second they&apos;re about. Play a song and they surface as it plays.</p>
-        <Suspense fallback={<SearchBox q="" />}>
-          <Query {...props} />
-        </Suspense>
-        <p className="hint">
-          On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its comments.
-        </p>
-      </div>
+      <Suspense fallback={<div className="hero" />}>
+        <Personal />
+      </Suspense>
       <main className="thread wide">
         <Suspense fallback={null}>
           <Results {...props} />
         </Suspense>
+        <Suspense fallback={null}>
+          <TodaysSong />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AlsoLoved />
+        </Suspense>
         <Suspense fallback={<p className="empty">Loading what people are talking about…</p>}>
           <Trending />
         </Suspense>
+        <section aria-labelledby="find">
+          <h2 id="find" className="section-title">
+            Find any song
+          </h2>
+          <Suspense fallback={<SearchBox q="" />}>
+            <Query {...props} />
+          </Suspense>
+          <p className="hint">
+            On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its comments.
+          </p>
+        </section>
         <p className="footer">
           <Link href="/privacy" className="link">
             Privacy
@@ -46,6 +61,89 @@ export default function Home(props: PageProps<"/">) {
         </p>
       </main>
     </div>
+  );
+}
+
+/** First visit: pick 3 songs. After that: your songs, with what everyone felt in them. */
+async function Personal() {
+  const viewer = await getViewer();
+  const mine = viewer ? await getPicks(db, viewer.id) : [];
+  if (!mine.length)
+    return (
+      <div className="hero">
+        <h1 className="home-title">Pick 3 songs you&apos;d play on repeat.</h1>
+        <p className="lede">Then hear what everyone felt at every second of them. No sign-up.</p>
+        <SongPicker />
+      </div>
+    );
+  const items = await Promise.all(mine.map((p) => getItem("track", p.trackId)));
+  const initial = mine.map((p, i) => ({ id: p.trackId, name: items[i]?.title ?? "Untitled", artists: p.artists, image: items[i]?.thumbnail ?? null }));
+  return (
+    <div className="hero hero-mine">
+      <h1 className="section-title mine-title">Your 3</h1>
+      <SongCards trackIds={mine.map((p) => p.trackId)} />
+      <div className="mine-actions">
+        <ShareMine handle={viewer!.handle} />
+        <EditPicks initial={initial} />
+      </div>
+    </div>
+  );
+}
+
+/** One song everyone listens to today. */
+async function TodaysSong() {
+  await io();
+  const id = await songOfTheDay(db);
+  if (!id) return null;
+  const [item, moments] = await Promise.all([getItem("track", id), hottestMoments(db, [id])]);
+  const m = moments[id];
+  return (
+    <section aria-labelledby="sotd">
+      <h2 id="sotd" className="section-title">
+        Song of the day
+      </h2>
+      <Link href={`/track/${id}`} className="sotd">
+        {item?.thumbnail ? <img src={item.thumbnail} alt="" /> : <span className="cover-blank" />}
+        <span>
+          <strong>{item?.title ?? "Today's song"}</strong>
+          {m ? (
+            <span className="song-card-moment">
+              <span className="stamp">{clock(m.atMs)}</span> {m.body}
+            </span>
+          ) : (
+            <span className="muted">Everyone&apos;s listening to this one today. Be the first to react.</span>
+          )}
+          <span className="button">Listen and react</span>
+        </span>
+      </Link>
+    </section>
+  );
+}
+
+/** Songs picked by people who share one of your picks. */
+async function AlsoLoved() {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const [mine, also] = await Promise.all([getPicks(db, viewer.id), alsoPicked(db, viewer.id)]);
+  if (!mine.length || !also.length) return null;
+  const [first, items] = await Promise.all([getItem("track", mine[0].trackId), Promise.all(also.map((a) => getItem("track", a.trackId)))]);
+  return (
+    <section aria-labelledby="also">
+      <h2 id="also" className="section-title">
+        Loved by people who also picked {first?.title ?? "your songs"}
+      </h2>
+      <ul className="shelf">
+        {also.map((a, i) => (
+          <li key={a.trackId}>
+            <Link href={`/track/${a.trackId}`}>
+              {items[i]?.thumbnail ? <img src={items[i]!.thumbnail!} alt="" /> : <span className="cover-blank" />}
+              <strong>{items[i]?.title ?? "Untitled"}</strong>
+              <span className="muted">{count(a.count, "listener")} in common</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

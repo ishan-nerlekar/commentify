@@ -1,7 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { reactAction } from "@/app/actions";
+import { ensureGuest } from "@/lib/auth-client";
 import type { CommentView, Moment } from "@/lib/comments";
+import { EMOJIS, type Heat } from "@/lib/reactions-shared";
 import { clock, count } from "@/lib/format";
 import type { Target } from "@/lib/spotify/links";
 
@@ -36,8 +39,12 @@ type Player = {
   playing: boolean;
   started: boolean;
   moments: Moment[];
+  heat: Heat[];
+  trackId: string;
   seek: (ms: number) => void;
   addMoment: (c: CommentView) => void;
+  addReaction: (e: string, atMs: number) => void;
+  say: (text: string) => void;
   attach: (el: HTMLDivElement | null) => void;
   failed: boolean;
 };
@@ -45,9 +52,11 @@ type Player = {
 const Ctx = createContext<Player | null>(null);
 export const usePlayer = () => useContext(Ctx);
 
-export function PlayerProvider({ target, moments: initial, children }: { target: Target; moments: Moment[]; children: ReactNode }) {
+export function PlayerProvider({ target, moments: initial, heat: initialHeat = [], children }: { target: Target; moments: Moment[]; heat?: Heat[]; children: ReactNode }) {
   const [state, setState] = useState({ position: 0, duration: 0, playing: false, started: false });
   const [moments, setMoments] = useState(initial);
+  const [heat, setHeat] = useState(initialHeat);
+  const [toast, setToast] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const ctrl = useRef<Controller | null>(null);
 
@@ -88,7 +97,21 @@ export function PlayerProvider({ target, moments: initial, children }: { target:
     if (c.atMs != null) setMoments((m) => [...m, { id: c.id, body: c.body, handle: c.handle, likeCount: c.likeCount, atMs: c.atMs! }]);
   }, []);
 
-  return <Ctx.Provider value={{ ...state, moments, seek, addMoment, attach, failed }}>{children}</Ctx.Provider>;
+  const addReaction = useCallback((e: string, atMs: number) => setHeat((h) => [...h, { s: Math.floor(atMs / 1000), e, n: 1 }]), []);
+
+  const say = useCallback((text: string) => {
+    setToast(text);
+    setTimeout(() => setToast((t) => (t === text ? null : t)), 3500);
+  }, []);
+
+  return (
+    <Ctx.Provider value={{ ...state, moments, heat, trackId: target.id, seek, addMoment, addReaction, say, attach, failed }}>
+      {children}
+      <p className="toast" role="status" aria-live="polite" hidden={!toast}>
+        {toast}
+      </p>
+    </Ctx.Provider>
+  );
 }
 
 export function PlayerSlot({ target, title }: { target: Target; title: string }) {
@@ -109,12 +132,21 @@ export function PlayerSlot({ target, title }: { target: Target; title: string })
 /** The song as a line, with a mark for every timestamped comment. */
 export function Timeline() {
   const p = usePlayer()!;
-  if (!p.moments.length) return null;
+  if (!p.moments.length && !p.heat.length && !p.started) return null;
   // shortcut: until playback reports the real length, estimate it from the latest moment.
-  const length = p.duration || Math.max(...p.moments.map((m) => m.atMs)) * 1.15 + 10_000;
+  const length = p.duration || Math.max(0, ...p.moments.map((m) => m.atMs), ...p.heat.map((h) => h.s * 1000)) * 1.15 + 10_000;
   const most = Math.max(1, ...p.moments.map((m) => m.likeCount));
+  // Reaction heatmap: 80 bins along the song, taller where more people reacted.
+  const bins = new Array(80).fill(0);
+  for (const h of p.heat) bins[Math.min(79, Math.floor(((h.s * 1000) / length) * 80))] += h.n;
+  const peak = Math.max(1, ...bins);
   return (
-    <div className="timeline" aria-label="Comments along the song">
+    <div className="timeline" aria-label="Comments and reactions along the song">
+      <div className="heat" aria-hidden>
+        {bins.map((n, i) => (
+          <span key={i} style={{ height: `${n ? 15 + 85 * (n / peak) : 0}%` }} />
+        ))}
+      </div>
       <div className="timeline-track">
         <div className="timeline-progress" style={{ width: `${Math.min(100, (p.position / length) * 100)}%` }} />
         {p.moments.map((m) => (
@@ -167,5 +199,43 @@ export function NowPlaying({ top }: { top: CommentView | null }) {
       </figcaption>
       {!p.started && p.moments.length > 0 && <p className="now-hint">Press play. Comments surface at the second they were written about.</p>}
     </figure>
+  );
+}
+
+/** One-tap reactions at the second that's playing, and the ones others left floating up as the song reaches them. */
+export function Reactions() {
+  const p = usePlayer()!;
+  const second = Math.floor(p.position / 1000);
+  const floating = p.playing ? p.heat.filter((h) => h.s === second) : [];
+
+  async function tap(e: string) {
+    const at = p.position;
+    p.addReaction(e, at);
+    await ensureGuest();
+    const r = await reactAction(p.trackId, e, at);
+    if (!r.ok) p.say(r.error);
+    else if (r.alsoFelt) p.say(`${r.alsoFelt === 1 ? "1 person" : `${r.alsoFelt} people`} felt this at ${clock(at)} too`);
+  }
+
+  return (
+    <div className="reactions">
+      <div className="floats" aria-hidden>
+        {floating.flatMap((h) =>
+          Array.from({ length: Math.min(h.n, 3) }, (_, i) => (
+            <span key={`${second}-${h.e}-${i}`} style={{ left: `${(EMOJIS.indexOf(h.e as (typeof EMOJIS)[number]) * 25 + 8 + i * 6) % 100}%`, animationDelay: `${i * 160}ms` }}>
+              {h.e}
+            </span>
+          )),
+        )}
+      </div>
+      <div className="reaction-bar" role="group" aria-label="React at this moment">
+        {EMOJIS.map((e) => (
+          <button key={e} type="button" disabled={!p.started} onClick={() => tap(e)} aria-label={`React ${e} at ${clock(p.position)}`}>
+            {e}
+          </button>
+        ))}
+        <span className="muted">{p.started ? `React at ${clock(p.position)}` : "Press play, then react at any second"}</span>
+      </div>
+    </div>
   );
 }

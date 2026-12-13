@@ -18,6 +18,8 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   handle: text("handle").unique(),
+  // Guest accounts (Better Auth's anonymous plugin): no sign-in, just a device cookie.
+  isAnonymous: boolean("is_anonymous").default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -97,3 +99,41 @@ export const commentLikes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.commentId, t.userId] })],
 );
+
+/** The three songs someone would play on repeat. */
+export const picks = pgTable(
+  "picks",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    trackId: text("track_id").notNull(),
+    // shortcut: artist names come from the picker's search result (client-supplied); only used for taste match.
+    artists: text("artists").notNull().default(""),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.position] }), index("picks_track").on(t.trackId)],
+);
+
+/** One-tap emoji reactions at a second of a song. */
+export const reactions = pgTable(
+  "reactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    trackId: text("track_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    atMs: integer("at_ms").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("reactions_track").on(t.trackId, t.atMs), index("reactions_user_time").on(t.userId, t.createdAt)],
+);
+
+/** An admin's choice of song of the day; days without a row are picked automatically. */
+export const songOfDay = pgTable("song_of_day", {
+  day: text("day").primaryKey(), // YYYY-MM-DD, UTC
+  trackId: text("track_id").notNull(),
+});

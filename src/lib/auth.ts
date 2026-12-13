@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { anonymous } from "better-auth/plugins";
+import { mergeGuest } from "./accounts";
 import { db } from "./db";
 import * as schema from "./db/schema";
 
@@ -13,8 +15,12 @@ export const auth = betterAuth({
     },
   },
   user: {
-    // Picked on /welcome, never sent by the client at sign-up.
+    // Picked on first comment (guests) or /welcome (Google), never sent at sign-up.
     additionalFields: { handle: { type: "string", required: false, input: false } },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // Guests: an account on first action, no sign-in screen. Signing in with Google later keeps everything.
+    anonymous({ onLinkAccount: ({ anonymousUser, newUser }) => mergeGuest(db, anonymousUser.user.id, newUser.user.id) }),
+    nextCookies(),
+  ],
 });

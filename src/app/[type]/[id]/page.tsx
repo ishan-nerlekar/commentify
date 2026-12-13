@@ -3,11 +3,13 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Comments } from "@/components/Comments";
-import { NowPlaying, PlayerProvider, PlayerSlot, Timeline } from "@/components/Listening";
+import { NowPlaying, PlayerProvider, PlayerSlot, Reactions, Timeline } from "@/components/Listening";
+import { SongOfDayButton } from "@/components/SongOfDayButton";
 import { Masthead } from "@/components/Masthead";
 import { db } from "@/lib/db";
 import { countComments, getComment, listComments, listMoments } from "@/lib/comments";
 import { paletteStyle } from "@/lib/palette";
+import { reactionHeat } from "@/lib/reactions";
 import { getViewer } from "@/lib/session";
 import { getItem, getPalette } from "@/lib/spotify/cached";
 import { isSpotifyId, isTargetType, spotifyUrl, type Target } from "@/lib/spotify/links";
@@ -40,9 +42,10 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
   const [item, viewer, total] = await Promise.all([getItem(t.type, t.id), getViewer(), countComments(db, t)]);
   if (!item && total === 0) notFound();
 
-  const [initial, moments, palette] = await Promise.all([
+  const [initial, moments, heat, palette] = await Promise.all([
     listComments(db, t, "top", 0, viewer?.id),
     t.type === "track" ? listMoments(db, t) : [],
+    t.type === "track" ? reactionHeat(db, t.id) : [],
     getPalette(item?.thumbnail),
   ]);
   const c = (await searchParams).c;
@@ -55,7 +58,7 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
     <div className="room" style={paletteStyle(palette)}>
       {item?.thumbnail && <img className="ambient" src={item.thumbnail} alt="" aria-hidden />}
       <Masthead />
-      <PlayerProvider target={t} moments={moments}>
+      <PlayerProvider target={t} moments={moments} heat={heat}>
         <header className="room-head">
           {item?.thumbnail && <img className="cover" src={item.thumbnail} alt="" width={240} height={240} />}
           <div>
@@ -63,11 +66,13 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
             <a className="link" href={spotifyUrl(t)}>
               Open in Spotify
             </a>
+            {viewer?.isAdmin && t.type === "track" && <SongOfDayButton trackId={t.id} />}
           </div>
         </header>
         <div className="stage">
           <PlayerSlot target={t} title={title} />
           <Timeline />
+          {t.type === "track" && <Reactions />}
           <NowPlaying top={pinned ?? top} />
         </div>
         <main className="thread">

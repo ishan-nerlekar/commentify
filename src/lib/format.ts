@@ -19,3 +19,12 @@ export function clock(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+const ADJ = ["quiet", "midnight", "velvet", "neon", "lofi", "golden", "static", "paper", "hazy", "late", "slow", "electric"];
+const NOUN = ["bassline", "chorus", "bridge", "vinyl", "encore", "falsetto", "riff", "b_side", "outro", "hook", "reverb", "tape"];
+
+/** A handle to start from, like "velvet_bridge_42". */
+export function randomHandle(): string {
+  const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+  return `${pick(ADJ)}_${pick(NOUN)}_${Math.floor(Math.random() * 90 + 10)}`;
+}
