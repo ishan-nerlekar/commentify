@@ -60,7 +60,7 @@ export async function renderCard(item: Item | null, comment: CommentView | null,
   );
 }
 
-/** "@handle's 3 songs" (or a taste-match invite): three covers, each with its hottest moment. */
+/** "@handle's 4 songs" (or a taste-match invite): four covers, each with its hottest moment. */
 export async function renderPicksCard(
   headline: string,
   songs: { title: string; thumbnail: string | null; moment: string | null }[],
@@ -72,15 +72,15 @@ export async function renderPicksCard(
       <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: 56, backgroundColor: p.bg, backgroundImage: `radial-gradient(circle at 0% 0%, ${p.glow}55, transparent 60%)`, color: "#f4f2f7", fontFamily: "Archivo Narrow" }}>
         <div style={{ display: "flex", fontSize: 64, fontWeight: 700, lineHeight: 1 }}>{clip(headline, 40)}</div>
         <div style={{ display: "flex", marginTop: 40, flex: 1 }}>
-          {songs.slice(0, 3).map((s, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", width: 340, marginRight: 30 }}>
+          {songs.slice(0, 4).map((s, i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", width: 250, marginRight: 26 }}>
               {s.thumbnail ? (
-                <img src={s.thumbnail} width={340} height={340} style={{ borderRadius: 6 }} alt="" />
+                <img src={s.thumbnail} width={250} height={250} style={{ borderRadius: 6 }} alt="" />
               ) : (
-                <div style={{ width: 340, height: 340, background: p.surface, borderRadius: 6 }} />
+                <div style={{ width: 250, height: 250, background: p.surface, borderRadius: 6 }} />
               )}
-              <div style={{ display: "flex", marginTop: 14, fontSize: 30, fontWeight: 700 }}>{clip(s.title, 22)}</div>
-              {s.moment && <div style={{ display: "flex", marginTop: 4, fontSize: 24, color: p.glow }}>{clip(s.moment, 30)}</div>}
+              <div style={{ display: "flex", marginTop: 14, fontSize: 30, fontWeight: 700 }}>{clip(s.title, 17)}</div>
+              {s.moment && <div style={{ display: "flex", marginTop: 4, fontSize: 24, color: p.glow }}>{clip(s.moment, 22)}</div>}
             </div>
           ))}
         </div>

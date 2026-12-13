@@ -9,7 +9,7 @@ import { tasteMatch } from "@/lib/match";
 import { mergeGuest } from "@/lib/accounts";
 import { freshDb, makeUser } from "./helpers";
 
-const [A, B, C, D] = ["0aQ1Lz7nPq4XcVb2RsTu9w", "1bR2Ma8oQr5YdWc3StUv0x", "2cS3Nb9pRs6ZeXd4TuVw1y", "3dT4Oc0qSt7AfYe5UvWx2z"];
+const [A, B, C, D, E] = ["0aQ1Lz7nPq4XcVb2RsTu9w", "1bR2Ma8oQr5YdWc3StUv0x", "2cS3Nb9pRs6ZeXd4TuVw1y", "3dT4Oc0qSt7AfYe5UvWx2z", "4eU5Pd1rTu8BgZf6VwXy3a"];
 const pick = (trackId: string, artists = "Someone") => ({ trackId, artists });
 let db: DB;
 beforeEach(async () => {
@@ -17,11 +17,11 @@ beforeEach(async () => {
 });
 
 describe("picks", () => {
-  it("saves up to three distinct songs in order, replacing earlier picks", async () => {
+  it("saves up to four distinct songs in order, replacing earlier picks", async () => {
     const u = await makeUser(db);
-    expect(await savePicks(db, u.id, [pick(A), pick(B), pick(C)])).toEqual({ ok: true });
+    expect(await savePicks(db, u.id, [pick(A), pick(B), pick(C), pick(D)])).toEqual({ ok: true });
     expect((await savePicks(db, u.id, [pick(A), pick(A)])).ok).toBe(false);
-    expect((await savePicks(db, u.id, [pick(A), pick(B), pick(C), pick(D)])).ok).toBe(false);
+    expect((await savePicks(db, u.id, [pick(A), pick(B), pick(C), pick(D), pick(E)])).ok).toBe(false);
     expect((await savePicks(db, u.id, [pick("bad")])).ok).toBe(false);
     expect((await savePicks(db, u.id, [])).ok).toBe(false);
     await savePicks(db, u.id, [pick(C), pick(A)]);

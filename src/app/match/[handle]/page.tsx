@@ -17,7 +17,7 @@ import { getItem } from "@/lib/spotify/cached";
 
 export async function generateMetadata({ params }: PageProps<"/match/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return { title: { absolute: `How alike are your ears and @${handle.toLowerCase()}'s?` }, description: "Pick 3 songs and find out." };
+  return { title: { absolute: `How alike are your ears and @${handle.toLowerCase()}'s?` }, description: "Pick 4 songs and find out." };
 }
 
 export default function Page(props: PageProps<"/match/[handle]">) {
@@ -44,7 +44,7 @@ async function MatchView({ params }: PageProps<"/match/[handle]">) {
     return (
       <div className="hero hero-mine">
         <h1 className="section-title mine-title">This is your match link</h1>
-        <p className="lede">Send it to a friend. They pick their 3, and you both see how alike your ears are.</p>
+        <p className="lede">Send it to a friend. They pick their 4, and you both see how alike your ears are.</p>
         <ShareMine handle={viewer.handle} />
       </div>
     );
@@ -53,7 +53,7 @@ async function MatchView({ params }: PageProps<"/match/[handle]">) {
     return (
       <div className="hero">
         <h1 className="home-title">How alike are your ears and @{them.handle}&apos;s?</h1>
-        <p className="lede">Pick 3 songs you&apos;d play on repeat to find out. No sign-up.</p>
+        <p className="lede">Pick 4 songs you&apos;d play on repeat to find out. No sign-up.</p>
         <SongPicker />
       </div>
     );
@@ -84,7 +84,7 @@ async function MatchView({ params }: PageProps<"/match/[handle]">) {
         ))}
         {!m.sharedTracks.length && !m.sharedArtists.length && !m.sharedMoments.length && <li>No overlap yet. Play their songs and react.</li>}
       </ul>
-      <h2 className="section-title">@{them.handle}&apos;s 3</h2>
+      <h2 className="section-title">@{them.handle}&apos;s 4</h2>
       <SongCards trackIds={them.picks.map((p) => p.trackId)} />
       <div className="mine-actions">
         <ShareMine handle={viewer!.handle} />

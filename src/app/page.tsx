@@ -65,14 +65,14 @@ export default function Home(props: PageProps<"/">) {
   );
 }
 
-/** First visit: pick 3 songs. After that: your songs, with what everyone felt in them. */
+/** First visit: pick 4 songs. After that: your songs, with what everyone felt in them. */
 async function Personal() {
   const viewer = await getViewer();
   const mine = viewer ? await getPicks(db, viewer.id) : [];
   if (!mine.length)
     return (
       <div className="hero">
-        <h1 className="home-title">Pick 3 songs you&apos;d play on repeat.</h1>
+        <h1 className="home-title">Pick 4 songs you&apos;d play on repeat.</h1>
         <p className="lede">Then hear what everyone felt at every second of them. No sign-up.</p>
         <SongPicker />
       </div>
@@ -81,7 +81,7 @@ async function Personal() {
   const initial = mine.map((p, i) => ({ id: p.trackId, name: items[i]?.title ?? "Untitled", artists: p.artists, image: items[i]?.thumbnail ?? null }));
   return (
     <div className="hero hero-mine">
-      <h1 className="section-title mine-title">Your 3</h1>
+      <h1 className="section-title mine-title">Your 4</h1>
       <SongCards trackIds={mine.map((p) => p.trackId)} />
       <div className="mine-actions">
         <ShareMine handle={viewer!.handle} />

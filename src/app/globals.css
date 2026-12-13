@@ -827,12 +827,12 @@ img {
 
 .slots {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
   margin: 0 0 18px;
   padding: 0;
   list-style: none;
-  max-width: 520px;
+  max-width: 600px;
 }
 
 .slot {

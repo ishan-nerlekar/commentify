@@ -8,13 +8,13 @@ export type Moment = { atMs: number; body: string; likeCount: number };
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-/** Replaces someone's picks with 1 to 3 distinct songs. */
+/** Replaces someone's picks with 1 to 4 distinct songs. */
 export async function savePicks(db: DB, userId: string, input: Pick[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const clean = input
     .filter((p) => isSpotifyId(p?.trackId))
     .map((p) => ({ trackId: p.trackId, artists: String(p.artists ?? "").slice(0, 200) }))
     .filter((p, i, all) => all.findIndex((q) => q.trackId === p.trackId) === i);
-  if (clean.length < 1 || clean.length > 3 || clean.length !== input.length) return { ok: false, error: "Pick up to three different songs." };
+  if (clean.length < 1 || clean.length > 4 || clean.length !== input.length) return { ok: false, error: "Pick up to four different songs." };
   await db.delete(picks).where(eq(picks.userId, userId));
   await db.insert(picks).values(clean.map((p, position) => ({ userId, position, ...p })));
   return { ok: true };

@@ -9,7 +9,7 @@ import { useSuggest } from "./useSuggest";
 
 export type Picked = Pick<Hit, "id" | "name" | "artists" | "image">;
 
-/** "Pick 3 songs you'd play on repeat": search as you type, tap to fill three slots. */
+/** "Pick 4 songs you'd play on repeat": search as you type, tap to fill four slots. */
 export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDone?: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -18,11 +18,11 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
   const [saving, start] = useTransition();
 
   const toggle = (h: Picked) =>
-    setChosen((c) => (c.some((x) => x.id === h.id) ? c.filter((x) => x.id !== h.id) : c.length < 3 ? [...c, h] : c));
+    setChosen((c) => (c.some((x) => x.id === h.id) ? c.filter((x) => x.id !== h.id) : c.length < 4 ? [...c, h] : c));
   const pick = (h: Picked) => {
-    const adding = !chosen.some((c) => c.id === h.id) && chosen.length < 3;
+    const adding = !chosen.some((c) => c.id === h.id) && chosen.length < 4;
     toggle(h);
-    if (adding && chosen.length < 2) setQ(""); // clear the box for the next song
+    if (adding && chosen.length < 3) setQ(""); // clear the box for the next song
   };
   const s = useSuggest(q, { onPick: pick });
   const hits = s.items;
@@ -38,8 +38,8 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
 
   return (
     <div className="picker">
-      <ol className="slots" aria-label="Your three songs">
-        {[0, 1, 2].map((i) => {
+      <ol className="slots" aria-label="Your four songs">
+        {[0, 1, 2, 3].map((i) => {
           const c = chosen[i];
           return (
             <li key={i} className={c ? "slot filled" : "slot"}>
@@ -79,7 +79,7 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
           maxLength={250}
         />
         <button type="button" className="button" disabled={!chosen.length || saving} onClick={save}>
-          {saving ? "Saving…" : chosen.length === 3 ? "These are my 3" : `Save (${chosen.length}/3)`}
+          {saving ? "Saving…" : chosen.length === 4 ? "These are my 4" : `Save (${chosen.length}/4)`}
         </button>
       </div>
       {error && (
@@ -100,7 +100,7 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
                   className={`hit${on ? " on" : ""}${i === s.active ? " active" : ""}`}
                   onMouseEnter={() => s.setActive(i)}
                   onClick={() => s.pick(h)}
-                  disabled={!on && chosen.length === 3}
+                  disabled={!on && chosen.length === 4}
                 >
                   {h.image ? <img src={h.image} alt="" width={56} height={56} /> : <span className="cover-blank" />}
                   <span>

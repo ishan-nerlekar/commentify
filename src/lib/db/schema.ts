@@ -100,7 +100,7 @@ export const commentLikes = pgTable(
   (t) => [primaryKey({ columns: [t.commentId, t.userId] })],
 );
 
-/** The three songs someone would play on repeat. */
+/** The four songs someone would play on repeat. */
 export const picks = pgTable(
   "picks",
   {

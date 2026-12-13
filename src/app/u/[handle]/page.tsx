@@ -11,7 +11,7 @@ import { getViewer } from "@/lib/session";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return { title: { absolute: `@${handle.toLowerCase()}'s 3 songs on Cuenote` }, description: "Three songs on repeat, and what everyone felt at every second of them." };
+  return { title: { absolute: `@${handle.toLowerCase()}'s 4 songs on Cuenote` }, description: "Four songs on repeat, and what everyone felt at every second of them." };
 }
 
 export default function Page(props: PageProps<"/u/[handle]">) {
@@ -35,7 +35,7 @@ async function Profile({ params }: PageProps<"/u/[handle]">) {
   const own = viewer?.id === profile.id;
   return (
     <div className="hero hero-mine">
-      <h1 className="section-title mine-title">@{profile.handle}&apos;s 3</h1>
+      <h1 className="section-title mine-title">@{profile.handle}&apos;s 4</h1>
       {profile.picks.length ? <SongCards trackIds={profile.picks.map((p) => p.trackId)} /> : <p className="empty">No songs picked yet.</p>}
       <div className="mine-actions">
         {own ? (
@@ -48,7 +48,7 @@ async function Profile({ params }: PageProps<"/u/[handle]">) {
               How alike are our ears?
             </Link>
             <Link href="/" className="link">
-              Pick your own 3
+              Pick your own 4
             </Link>
           </>
         )}

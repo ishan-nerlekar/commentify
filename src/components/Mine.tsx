@@ -13,12 +13,12 @@ export function EditPicks({ initial }: { initial: Picked[] }) {
     </div>
   ) : (
     <button type="button" className="link" onClick={() => setOpen(true)}>
-      Change my 3
+      Change my 4
     </button>
   );
 }
 
-/** Share links for your 3 songs and for taste match. A guest picks a handle first, since the link is built from it. */
+/** Share links for your 4 songs and for taste match. A guest picks a handle first, since the link is built from it. */
 export function ShareMine({ handle: initial }: { handle: string | null }) {
   const [handle, setHandle] = useState(initial);
   const [draft, setDraft] = useState(randomHandle);
@@ -57,8 +57,8 @@ export function ShareMine({ handle: initial }: { handle: string | null }) {
 
   return (
     <div className="share-row">
-      <button type="button" className="button" onClick={() => share(`/u/${handle}`, "My 3 songs on Cuenote")}>
-        Share my 3
+      <button type="button" className="button" onClick={() => share(`/u/${handle}`, "My 4 songs on Cuenote")}>
+        Share my 4
       </button>
       <button type="button" className="button quiet-inline" onClick={() => share(`/match/${handle}`, "How alike are our ears?")}>
         How alike are our ears?
