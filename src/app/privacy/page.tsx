@@ -7,7 +7,7 @@ export default function Privacy() {
     <main className="room">
       <header className="masthead">
         <Link href="/" className="wordmark">
-          Cuenote
+          cuenote
         </Link>
       </header>
       <article className="thread prose">

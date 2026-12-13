@@ -5,6 +5,7 @@ import { reactAction, setSecondAction } from "@/app/actions";
 import type { CommentView, Moment } from "@/lib/comments";
 import { EMOJIS, type Heat } from "@/lib/reactions-shared";
 import { clock, count } from "@/lib/format";
+import { lcdClock } from "@/lib/lcd";
 import type { Target } from "@/lib/spotify/links";
 import { signIn } from "./SignIn";
 
@@ -202,6 +203,47 @@ export function NowPlaying({ top }: { top: CommentView | null }) {
   );
 }
 
+/** The top of the display: whether it's playing, and the song's length once the player knows it. */
+export function LcdStatus({ title }: { title: string }) {
+  const p = usePlayer()!;
+  return (
+    <p className="lcd-top">
+      <span className="lcd-label">{!p.started ? "PRESS PLAY" : p.playing ? "NOW PLAYING" : "PAUSED"}</span>
+      <span className="lcd-title">{p.duration ? `${title.toUpperCase()}  ${lcdClock(p.duration)}` : title.toUpperCase()}</span>
+    </p>
+  );
+}
+
+/** Where the song is, in big dots. */
+export function LcdClock() {
+  const p = usePlayer()!;
+  return (
+    <p className="lcd-clock" aria-label={`Position ${clock(p.position)}`}>
+      {lcdClock(p.position)}
+    </p>
+  );
+}
+
+/** The deck's big key: start a note pinned to the second that's playing. */
+export function MarkButton() {
+  const p = usePlayer()!;
+  return (
+    <button
+      type="button"
+      className="key-big"
+      disabled={!p.started}
+      onClick={() => {
+        dispatchEvent(new CustomEvent("cuenote:mark", { detail: p.position }));
+        document.querySelector(".composer")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }}
+    >
+      {p.started ? `Mark ${clock(p.position)}` : "Press play to mark a second"}
+    </button>
+  );
+}
+
+const KEY_LABELS: Record<string, string> = { "😭": "Felt it", "🔥": "Fire", "🫠": "Melted", "✨": "Spark" };
+
 /** One-tap reactions at the second that's playing, and the ones others left floating up as the song reaches them. */
 export function Reactions({ signedIn }: { signedIn: boolean }) {
   const p = usePlayer()!;
@@ -230,11 +272,13 @@ export function Reactions({ signedIn }: { signedIn: boolean }) {
       </div>
       <div className="reaction-bar" role="group" aria-label="React at this moment">
         {EMOJIS.map((e) => (
-          <button key={e} type="button" disabled={!p.started} onClick={() => tap(e)} aria-label={`React ${e} at ${clock(p.position)}`}>
-            {e}
+          <button key={e} type="button" className="key" disabled={!p.started} onClick={() => tap(e)} aria-label={`${KEY_LABELS[e]} at ${clock(p.position)}`}>
+            <span className="key-emoji" aria-hidden>
+              {e}
+            </span>
+            <span className="key-label">{KEY_LABELS[e]}</span>
           </button>
         ))}
-        <span className="muted">{p.started ? `React at ${clock(p.position)}` : "Press play, then react at any second"}</span>
       </div>
     </div>
   );

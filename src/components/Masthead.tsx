@@ -8,9 +8,10 @@ export async function Masthead() {
   return (
     <header className="masthead">
       <Link href="/" className="wordmark">
-        Cuenote
+        cuenote
       </Link>
-      <div className="account">
+      <nav className="account" aria-label="Account">
+        <Link href="/#rotation">On rotation</Link>
         {viewer?.handle && <Link href={`/u/${viewer.handle}`}>@{viewer.handle}</Link>}
         {viewer && !viewer.handle && <Link href="/welcome">Pick a handle</Link>}
         {viewer ? (
@@ -21,7 +22,7 @@ export async function Masthead() {
             <OneTap />
           </>
         )}
-      </div>
+      </nav>
     </header>
   );
 }

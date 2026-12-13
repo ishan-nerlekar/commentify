@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import "@fontsource-variable/bodoni-moda/opsz.css";
-import "@fontsource-variable/bodoni-moda/opsz-italic.css";
-import "@fontsource-variable/host-grotesk";
+import "@fontsource-variable/doto";
+import "@fontsource-variable/inter-tight";
 import "./globals.css";
 import { Transport } from "@/components/Transport";
 
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { themeColor: "#15121a" };
+export const viewport: Viewport = { themeColor: "#d8d4cc" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

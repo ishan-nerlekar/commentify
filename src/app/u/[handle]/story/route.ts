@@ -9,8 +9,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/u/[handle]/stor
   const { handle } = await ctx.params;
   const profile = await profileByHandle(db, handle);
   if (!profile?.handle || !profile.picks.length) return new Response("Not found", { status: 404 });
-  const { songs, palette } = await picksForCard(profile.picks);
-  const res = await renderStoryCard(profile.handle, songs, palette);
+  const { songs } = await picksForCard(profile.picks);
+  const res = await renderStoryCard(profile.handle, songs);
   res.headers.set("Cache-Control", "public, max-age=60");
   return res;
 }

@@ -2,19 +2,19 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Deck } from "@/components/Deck";
 import { EditPicks, ShareMine } from "@/components/Mine";
 import { Masthead } from "@/components/Masthead";
-import { SongCards } from "@/components/SongCards";
+import { SignInButton } from "@/components/SignIn";
 import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
-import { Opening } from "@/components/Opening";
 import { Twin } from "@/components/Twin";
-import { CoverArc } from "@/components/CoverArc";
+import { Wall } from "@/components/Wall";
 import { db } from "@/lib/db";
+import { deckTracks } from "@/lib/deck";
 import { mostDiscussed, topToday } from "@/lib/comments";
 import { clock, count } from "@/lib/format";
-import { getItem, getPalette, search } from "@/lib/spotify/cached";
-import { paletteVars } from "@/lib/palette";
+import { getItem, search } from "@/lib/spotify/cached";
 import { alsoPicked, getPicks, hottestMoments, songOfTheDay } from "@/lib/picks";
 import { getViewer } from "@/lib/session";
 import { parseSpotifyLink } from "@/lib/spotify/links";
@@ -25,30 +25,27 @@ const host = () => new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000
 export default function Home(props: PageProps<"/">) {
   return (
     <div className="room">
-      <Suspense fallback={null}>
-        <Ambient />
-      </Suspense>
       <Suspense fallback={<header className="masthead" />}>
         <Masthead />
       </Suspense>
-      <Suspense fallback={<div className="hero" />}>
+      <Suspense fallback={<section className="hero" />}>
         <Personal />
       </Suspense>
-      <main className="thread wide">
+      <Suspense fallback={null}>
+        <Rotation />
+      </Suspense>
+      <main className="thread">
         <Suspense fallback={null}>
           <Results {...props} />
         </Suspense>
         <Suspense fallback={null}>
-          <TodaysSong />
-        </Suspense>
-        <Suspense fallback={null}>
           <AlsoLoved />
         </Suspense>
-        <Suspense fallback={<p className="empty">Loading what people are talking about…</p>}>
-          <Trending />
+        <Suspense fallback={null}>
+          <TopToday />
         </Suspense>
-        <section aria-labelledby="find" className="split">
-          <h2 id="find" className="section-title">
+        <section aria-labelledby="find-title" id="find" className="split">
+          <h2 id="find-title" className="section-title">
             Find any song
           </h2>
           <div>
@@ -56,14 +53,14 @@ export default function Home(props: PageProps<"/">) {
               <Query {...props} />
             </Suspense>
             <p className="hint">
-              On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its comments.
+              On a Spotify link, swap <code>open.spotify.com</code> for <code>{host()}</code> to land on its notes.
             </p>
           </div>
         </section>
       </main>
       <footer className="colophon">
         <p className="colophon-mark" aria-hidden>
-          Cuenote
+          cuenote
         </p>
         <p className="colophon-links">
           <span>Notes pinned to the second, on every song on Spotify.</span>
@@ -74,61 +71,102 @@ export default function Home(props: PageProps<"/">) {
   );
 }
 
-/** First visit: pick 4 songs. After that: your songs, with what everyone felt in them. */
+/** Signed out: the opening and today's songs on the deck. Signed in: your 4 on the deck, or the picker if you have none. */
 async function Personal() {
+  await io();
   const viewer = await getViewer();
   const mine = viewer ? await getPicks(db, viewer.id) : [];
-  if (!viewer) return <Opening />;
-  if (!mine.length)
+
+  if (viewer && !mine.length)
     return (
-      <div className="hero">
-        <h1 className="home-title">Pick 4 songs you&apos;d play on repeat.</h1>
-        <p className="lede">Then find the stranger whose ears match yours.</p>
-        <SongPicker />
-      </div>
+      <section className="hero" aria-labelledby="pick-title">
+        <div className="deck deck-picker">
+          <div className="lcd">
+            <p className="lcd-top">
+              <span className="lcd-label">INSERT 4 SONGS</span>
+              <span>TRACK 00 OF 04</span>
+            </p>
+            <p className="lcd-note">Songs you&apos;d play on repeat. Then meet the stranger whose ears match yours.</p>
+          </div>
+          <SongPicker />
+        </div>
+        <div className="hero-foot">
+          <h1 id="pick-title" className="hero-title">
+            Pick 4 songs you&apos;d play on repeat.
+          </h1>
+        </div>
+      </section>
     );
-  const items = await Promise.all(mine.map((p) => getItem("track", p.trackId)));
-  const initial = mine.map((p, i) => ({ id: p.trackId, name: items[i]?.title ?? "Untitled", artists: p.artists, image: items[i]?.thumbnail ?? null }));
+
+  if (viewer)
+    return (
+      <section className="hero" aria-labelledby="mine-title">
+        <Deck tracks={await deckTracks(mine, "YOUR")} action="Open this song" />
+        <div className="hero-foot">
+          <h1 id="mine-title" className="hero-title">
+            Your 4
+          </h1>
+          <div className="mine-actions">
+            <ShareMine handle={viewer.handle} />
+            <EditPicks
+              initial={await Promise.all(
+                mine.map(async (p) => {
+                  const it = await getItem("track", p.trackId);
+                  return { id: p.trackId, name: it?.title ?? "Untitled", artists: p.artists, image: it?.thumbnail ?? null };
+                }),
+              )}
+            />
+          </div>
+        </div>
+        <Twin />
+      </section>
+    );
+
+  // Today's song first, then the week's most-discussed songs.
+  const sotd = await songOfTheDay(db);
+  const discussed = (await mostDiscussed(db, 7, 12)).filter((d) => d.type === "track").map((d) => d.id);
+  const ids = [...new Set([...(sotd ? [sotd] : []), ...discussed])].slice(0, 4);
+  const tracks = await deckTracks(ids.map((trackId) => ({ trackId })));
+  if (sotd && tracks[0]) tracks[0].label = tracks[0].label === "HOT AT" ? "SONG OF THE DAY" : tracks[0].label;
+
   return (
-    <div className="hero hero-mine">
-      <h1 className="section-title mine-title">Your 4</h1>
-      <SongCards trackIds={mine.map((p) => p.trackId)} seconds={Object.fromEntries(mine.map((p) => [p.trackId, p.atMs]))} />
-      <div className="mine-actions">
-        <ShareMine handle={viewer!.handle} />
-        <EditPicks initial={initial} />
+    <section className="hero" aria-labelledby="opening-title">
+      {tracks.length > 0 && <Deck tracks={tracks} intro action="Mark your second" />}
+      <div className="hero-foot">
+        <h1 id="opening-title" className="hero-title">
+          Every song has a second that gets you.
+        </h1>
+        <div className="hero-cta">
+          <p>Pick 4 songs, mark your seconds, and meet the stranger who felt the same ones.</p>
+          <SignInButton label="Find your second" />
+        </div>
       </div>
-      <Twin />
-    </div>
+    </section>
   );
 }
 
-/** One song everyone listens to today. */
-async function TodaysSong() {
-  await io();
-  const id = await songOfTheDay(db);
-  if (!id) return null;
-  const [item, moments] = await Promise.all([getItem("track", id), hottestMoments(db, [id])]);
-  const m = moments[id];
+/** The week's most-discussed covers on a wall that turns as you scroll. */
+async function Rotation() {
+  await io(); // live data, never part of the prerendered shell
+  const discussed = await mostDiscussed(db, 7, 12);
+  if (discussed.length < 4) return null;
+  const [items, moments] = await Promise.all([
+    Promise.all(discussed.map((d) => getItem(d.type, d.id))),
+    hottestMoments(
+      db,
+      discussed.filter((d) => d.type === "track").map((d) => d.id),
+    ),
+  ]);
   return (
-    <section aria-labelledby="sotd">
-      <h2 id="sotd" className="section-title">
-        Song of the day
-      </h2>
-      <Link href={`/track/${id}`} className="sotd">
-        {item?.thumbnail ? <img src={item.thumbnail} alt="" /> : <span className="cover-blank" />}
-        <span>
-          <strong>{item?.title ?? "Today's song"}</strong>
-          {m ? (
-            <span className="song-card-moment">
-              <span className="stamp">{clock(m.atMs)}</span> {m.body}
-            </span>
-          ) : (
-            <span className="muted">Everyone&apos;s listening to this one today. Be the first to react.</span>
-          )}
-          <span className="button">Listen and react</span>
-        </span>
-      </Link>
-    </section>
+    <Wall
+      title="On rotation this week"
+      items={discussed.map((d, i) => ({
+        href: `/${d.type}/${d.id}`,
+        title: items[i]?.title ?? "Untitled",
+        image: items[i]?.thumbnail ?? null,
+        caption: `${count(d.count, "note").toUpperCase()}${moments[d.id] ? `  HOT AT ${clock(moments[d.id].atMs)}` : ""}`,
+      }))}
+    />
   );
 }
 
@@ -159,19 +197,30 @@ async function AlsoLoved() {
   );
 }
 
-/** The page takes its light from today's song, or this week's most-discussed cover. */
-async function Ambient() {
+async function TopToday() {
   await io();
-  const sotd = await songOfTheDay(db);
-  const [first] = sotd ? [{ type: "track" as const, id: sotd }] : await mostDiscussed(db, 7, 1);
-  const item = first ? await getItem(first.type, first.id) : null;
-  if (!item?.thumbnail) return null;
-  const palette = await getPalette(item.thumbnail);
+  const top = await topToday(db);
+  if (!top.length) return <p className="empty">Quiet so far today. Find a song below and leave the first note.</p>;
+  const items = await Promise.all(top.map((c) => getItem(c.targetType, c.targetId)));
   return (
-    <>
-      <style>{`.room{${paletteVars(palette)}}`}</style>
-      <img className="ambient" src={item.thumbnail} alt="" aria-hidden />
-    </>
+    <section aria-labelledby="today">
+      <h2 id="today" className="section-title">
+        Top notes today
+      </h2>
+      <ul className="today">
+        {top.map((c, i) => (
+          <li key={c.id}>
+            <Link href={`/${c.targetType}/${c.targetId}?c=${c.id}`}>
+              {c.atMs != null && <span className="stamp">{clock(c.atMs)}</span>}
+              <blockquote>{c.body}</blockquote>
+              <span className="muted">
+                @{c.handle ?? "listener"} on {items[i]?.title ?? "a song"}, {count(c.likeCount, "like")}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -222,71 +271,5 @@ function HitList({ title, type, hits }: { title: string; type: "track" | "album"
         ))}
       </ul>
     </div>
-  );
-}
-
-async function Trending() {
-  await io(); // live data, never part of the prerendered shell
-  const [discussed, top] = await Promise.all([mostDiscussed(db, 7, 12), topToday(db)]);
-  if (!discussed.length && !top.length)
-    return <p className="empty">Quiet so far this week. Find a song below and start the first thread.</p>;
-  const items = await Promise.all(discussed.map((d) => getItem(d.type, d.id)));
-  const topItems = await Promise.all(top.map((c) => getItem(c.targetType, c.targetId)));
-  return (
-    <>
-      {discussed.length >= 5 ? (
-        <CoverArc
-          title="Most discussed this week"
-          items={discussed.map((d, i) => ({ href: `/${d.type}/${d.id}`, title: items[i]?.title ?? "Untitled", image: items[i]?.thumbnail ?? null, note: count(d.count, "comment") }))}
-        />
-      ) : (
-        discussed.length > 0 && (
-          <section aria-labelledby="discussed">
-            <h2 id="discussed" className="section-title">
-              Most discussed this week
-            </h2>
-            <ul className="shelf">
-              {discussed.map((d, i) => (
-                <li key={d.id}>
-                  <Link href={`/${d.type}/${d.id}`}>
-                    {items[i]?.thumbnail ? <img src={items[i]!.thumbnail!} alt="" /> : <span className="cover-blank" />}
-                    <strong>{items[i]?.title ?? "Untitled"}</strong>
-                    <span className="muted">{count(d.count, "comment")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
-      )}
-      {top.length > 0 && (
-        <section aria-labelledby="today">
-          <h2 id="today" className="section-title">
-            Top comments today
-          </h2>
-          {/* Sweet Tape-style band: the day's lines slide past as you scroll. Decorative; the list below is the content. */}
-          <div className="tape" aria-hidden>
-            <p>
-              {[...top, ...top].map((c, i) => (
-                <span key={i}>{c.body}</span>
-              ))}
-            </p>
-          </div>
-          <ul className="today">
-            {top.map((c, i) => (
-              <li key={c.id}>
-                <Link href={`/${c.targetType}/${c.targetId}?c=${c.id}`}>
-                  <blockquote>{c.body}</blockquote>
-                  <span className="muted">
-                    @{c.handle ?? "listener"} on {topItems[i]?.title ?? "a song"}
-                    {c.atMs != null && ` at ${clock(c.atMs)}`}, {count(c.likeCount, "like")}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
   );
 }

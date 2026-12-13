@@ -10,6 +10,6 @@ export const alt = "How alike are our ears?";
 export default async function Image({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const profile = await profileByHandle(db, handle);
-  const { songs, palette } = await picksForCard(profile?.picks ?? []);
-  return renderPicksCard("How alike are our ears?", songs, palette);
+  const { songs } = await picksForCard(profile?.picks ?? []);
+  return renderPicksCard("How alike are our ears?", songs);
 }

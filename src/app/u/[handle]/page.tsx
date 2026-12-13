@@ -4,8 +4,8 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Masthead } from "@/components/Masthead";
-import { RoomLight } from "@/components/RoomLight";
-import { SongCards } from "@/components/SongCards";
+import { Deck } from "@/components/Deck";
+import { deckTracks } from "@/lib/deck";
 import { db } from "@/lib/db";
 import { profileByHandle } from "@/lib/picks";
 import { getViewer } from "@/lib/session";
@@ -18,9 +18,6 @@ export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Pr
 export default function Page(props: PageProps<"/u/[handle]">) {
   return (
     <div className="room">
-      <Suspense fallback={null}>
-        <RoomLight params={props.params} />
-      </Suspense>
       <Suspense fallback={<header className="masthead" />}>
         <Masthead />
       </Suspense>
@@ -38,9 +35,14 @@ async function Profile({ params }: PageProps<"/u/[handle]">) {
   if (!profile) notFound();
   const own = viewer?.id === profile.id;
   return (
-    <div className="hero hero-mine">
-      <h1 className="section-title mine-title">@{profile.handle}&apos;s 4</h1>
-      {profile.picks.length ? <SongCards trackIds={profile.picks.map((p) => p.trackId)} /> : <p className="empty">No songs picked yet.</p>}
+    <section className="hero" aria-labelledby="profile-title">
+      {profile.picks.length ? (
+        <Deck tracks={await deckTracks(profile.picks, own ? "YOUR" : "THEIR")} action="Open this song" />
+      ) : (
+        <p className="empty">No songs picked yet.</p>
+      )}
+      <div className="hero-foot">
+      <h1 id="profile-title" className="hero-title">@{profile.handle}&apos;s 4</h1>
       <div className="mine-actions">
         {own ? (
           <Link href="/" className="button">
@@ -57,6 +59,7 @@ async function Profile({ params }: PageProps<"/u/[handle]">) {
           </>
         )}
       </div>
-    </div>
+      </div>
+    </section>
   );
 }

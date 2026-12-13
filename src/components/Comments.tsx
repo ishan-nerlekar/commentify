@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { deleteAction, likeAction, loadComments, postAction } from "@/app/actions";
 import type { CommentView } from "@/lib/comments";
@@ -104,6 +104,16 @@ function Composer({ target, viewer, onPosted }: { target: Target; viewer: Viewer
   // The moment you started typing, if the song was playing then.
   const [stamp, setStamp] = useState<number | null>(null);
   const canStamp = target.type === "track" && !!player?.started;
+
+  // The deck's "Mark" key pins the note to the second it was pressed at, then puts you in the box.
+  useEffect(() => {
+    const onMark = (e: Event) => {
+      setStamp((e as CustomEvent<number>).detail);
+      document.getElementById("body")?.focus({ preventScroll: true });
+    };
+    addEventListener("cuenote:mark", onMark);
+    return () => removeEventListener("cuenote:mark", onMark);
+  }, []);
 
   if (!viewer)
     return (
