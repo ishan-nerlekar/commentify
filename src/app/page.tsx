@@ -124,7 +124,7 @@ async function Personal() {
     );
 
   // Today's song first, then the week's most-discussed songs, then the world's most-played songs to fill the deck.
-  const [sotd, discussed, chart] = await Promise.all([songOfTheDay(db), mostDiscussed(db, 7, 12), topChart("songs", 8)]);
+  const [sotd, discussed, chart] = await Promise.all([songOfTheDay(db), mostDiscussed(db, 7, 12), topChart("songs", 4)]);
   const rank = new Map(chart.map((c) => [c.id, c.rank]));
   const ids = [...new Set([...(sotd ? [sotd] : []), ...discussed.filter((d) => d.type === "track").map((d) => d.id), ...chart.map((c) => c.id)])].slice(0, 4);
   const tracks = await deckTracks(ids.map((trackId) => ({ trackId })));

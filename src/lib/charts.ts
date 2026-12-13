@@ -70,13 +70,20 @@ export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
     cacheLife({ stale: 30, revalidate: 60, expire: 120 }); // try again soon
     return [];
   }
-  cacheLife("hours");
-  const found = await Promise.all(
-    entries.slice(0, limit + 6).map(async (e, i) => {
-      const r = await search(`${core(e.name)} ${e.artistName.split(/,|&/)[0]}`);
-      const hit = r.ok ? matchHit(e.name, e.artistName, kind === "albums" ? r.albums : r.tracks) : null;
-      return hit && { id: hit.id, title: hit.name, image: hit.image, rank: i + 1 };
-    }),
-  );
-  return found.filter((a): a is ChartItem => !!a).slice(0, limit);
+  // A few searches at a time, stopping once there are enough: Spotify rate-limits bursts.
+  const found: ChartItem[] = [];
+  for (let i = 0; i < Math.min(entries.length, limit + 6) && found.length < limit; i += 3) {
+    const batch = await Promise.all(
+      entries.slice(i, i + 3).map(async (e, j) => {
+        const r = await search(`${core(e.name)} ${e.artistName.split(/,|&/)[0]}`);
+        const hit = r.ok ? matchHit(e.name, e.artistName, kind === "albums" ? r.albums : r.tracks) : null;
+        return hit && { id: hit.id, title: hit.name, image: hit.image, rank: i + j + 1 };
+      }),
+    );
+    found.push(...batch.filter((a): a is ChartItem => !!a));
+  }
+  // Too few matches means Spotify search was failing: retry soon instead of keeping it for an hour.
+  if (found.length < Math.min(4, limit)) cacheLife({ stale: 30, revalidate: 60, expire: 120 });
+  else cacheLife("hours");
+  return found.slice(0, limit);
 }
