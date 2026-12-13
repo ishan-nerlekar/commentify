@@ -10,7 +10,7 @@ import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
 import { Twin } from "@/components/Twin";
 import { Wall } from "@/components/Wall";
-import { topAlbums } from "@/lib/charts";
+import { topChart } from "@/lib/charts";
 import { db } from "@/lib/db";
 import { deckTracks } from "@/lib/deck";
 import { mostDiscussed, topToday } from "@/lib/comments";
@@ -123,11 +123,12 @@ async function Personal() {
       </section>
     );
 
-  // Today's song first, then the week's most-discussed songs.
-  const sotd = await songOfTheDay(db);
-  const discussed = (await mostDiscussed(db, 7, 12)).filter((d) => d.type === "track").map((d) => d.id);
-  const ids = [...new Set([...(sotd ? [sotd] : []), ...discussed])].slice(0, 4);
+  // Today's song first, then the week's most-discussed songs, then the world's most-played songs to fill the deck.
+  const [sotd, discussed, chart] = await Promise.all([songOfTheDay(db), mostDiscussed(db, 7, 12), topChart("songs", 8)]);
+  const rank = new Map(chart.map((c) => [c.id, c.rank]));
+  const ids = [...new Set([...(sotd ? [sotd] : []), ...discussed.filter((d) => d.type === "track").map((d) => d.id), ...chart.map((c) => c.id)])].slice(0, 4);
   const tracks = await deckTracks(ids.map((trackId) => ({ trackId })));
+  for (const t of tracks) if (t.label === "NO NOTES YET" && rank.has(t.id)) t.label = `NO. ${rank.get(t.id)} WORLDWIDE`;
   if (sotd && tracks[0]) tracks[0].label = tracks[0].label === "HOT AT" ? "SONG OF THE DAY" : tracks[0].label;
 
   return (
@@ -146,15 +147,15 @@ async function Personal() {
   );
 }
 
-/** India's most-played albums this week on a wall that turns as you scroll, with their note counts here. */
+/** The world's most-played albums this week on a wall that turns as you scroll, with their note counts here. */
 async function Rotation() {
   await io(); // live data, never part of the prerendered shell
-  const [chart, discussed] = await Promise.all([topAlbums(), mostDiscussed(db, 7, 100)]);
+  const [chart, discussed] = await Promise.all([topChart("albums"), mostDiscussed(db, 7, 100)]);
   if (chart.length < 4) return null;
   const notes = new Map(discussed.filter((d) => d.type === "album").map((d) => [d.id, d.count]));
   return (
     <Wall
-      title="Top albums in India this week"
+      title="Top albums worldwide this week"
       items={chart.map((a) => ({
         href: `/album/${a.id}`,
         title: a.title,

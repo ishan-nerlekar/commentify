@@ -2,11 +2,14 @@ import { cacheLife } from "next/cache";
 import { search } from "./spotify/cached";
 import type { Hit } from "./spotify/search";
 
-// Apple Music's public most-played albums chart for India: official, keyless, refreshed daily.
-// Spotify no longer offers its charts to apps on our tier.
-const FEED = "https://rss.marketingtools.apple.com/api/v2/in/music/most-played/25/albums.json";
+// Apple Music's public most-played charts: official, keyless, refreshed daily. There is no worldwide feed, so we
+// combine ten of the biggest markets. Spotify no longer offers its charts to apps on our tier.
+const STORES = ["us", "gb", "in", "br", "mx", "de", "fr", "jp", "ca", "au"];
+const feed = (store: string, kind: Kind) => `https://rss.marketingtools.apple.com/api/v2/${store}/music/most-played/25/${kind}.json`;
 
-export type ChartAlbum = { id: string; title: string; image: string | null; rank: number };
+type Kind = "albums" | "songs";
+type Entry = { name: string; artistName: string };
+export type ChartItem = { id: string; title: string; image: string | null; rank: number };
 
 /** "Jailer 2 (Original Motion Picture Soundtrack)" and "AUJLA SZN 1 - EP" → "jailer 2", "aujla szn 1". */
 const core = (s: string) =>
@@ -19,10 +22,10 @@ const core = (s: string) =>
     .trim();
 
 /**
- * The Spotify album that is this chart entry: the same title at its core, by a shared artist. A title that only starts
+ * The Spotify album or song that is this chart entry: the same title at its core, by a shared artist. A title that only starts
  * the same ("Dhurandhar" vs "Dhurandhar The Revenge") counts only with a shared artist, and a compilation only on an exact title.
  */
-export function matchAlbum(name: string, artist: string, hits: Hit[]): Hit | null {
+export function matchHit(name: string, artist: string, hits: Hit[]): Hit | null {
   const want = core(name);
   if (!want) return null;
   const various = artist === "Various Artists";
@@ -36,14 +39,33 @@ export function matchAlbum(name: string, artist: string, hits: Hit[]): Hit | nul
   );
 }
 
-/** This week's most-played albums in India, found on Spotify, in chart order. Empty if the chart can't be read. */
-export async function topAlbums(limit = 12): Promise<ChartAlbum[]> {
+/** One worldwide ranking from several stores' charts: a title scores 26 minus its rank in each store it charts in. */
+export function combine(charts: Entry[][]): Entry[] {
+  const score = new Map<string, { entry: Entry; points: number }>();
+  for (const chart of charts)
+    chart.slice(0, 25).forEach((entry, i) => {
+      const key = `${core(entry.name)}|${entry.artistName.toLowerCase().split(/,|&/)[0].trim()}`;
+      const s = score.get(key) ?? { entry, points: 0 };
+      s.points += 25 - i;
+      score.set(key, s);
+    });
+  return [...score.values()].sort((a, b) => b.points - a.points).map((s) => s.entry);
+}
+
+/** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Empty if no chart can be read. */
+export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
   "use cache";
-  let entries: { name: string; artistName: string }[] = [];
-  try {
-    const res = await fetch(FEED);
-    if (res.ok) entries = (await res.json())?.feed?.results ?? [];
-  } catch {}
+  const charts = await Promise.all(
+    STORES.map(async (store) => {
+      try {
+        const res = await fetch(feed(store, kind));
+        return res.ok ? (((await res.json())?.feed?.results ?? []) as Entry[]) : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const entries = combine(charts.filter((c) => c.length));
   if (!entries.length) {
     cacheLife({ stale: 30, revalidate: 60, expire: 120 }); // try again soon
     return [];
@@ -52,9 +74,9 @@ export async function topAlbums(limit = 12): Promise<ChartAlbum[]> {
   const found = await Promise.all(
     entries.slice(0, limit + 6).map(async (e, i) => {
       const r = await search(`${core(e.name)} ${e.artistName.split(/,|&/)[0]}`);
-      const hit = r.ok ? matchAlbum(e.name, e.artistName, r.albums) : null;
+      const hit = r.ok ? matchHit(e.name, e.artistName, kind === "albums" ? r.albums : r.tracks) : null;
       return hit && { id: hit.id, title: hit.name, image: hit.image, rank: i + 1 };
     }),
   );
-  return found.filter((a): a is ChartAlbum => !!a).slice(0, limit);
+  return found.filter((a): a is ChartItem => !!a).slice(0, limit);
 }
