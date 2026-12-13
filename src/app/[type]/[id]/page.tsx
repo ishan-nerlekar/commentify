@@ -3,12 +3,13 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Comments } from "@/components/Comments";
-import { NowPlaying, PlayerProvider, PlayerSlot, Reactions, Timeline } from "@/components/Listening";
+import { MySecond, NowPlaying, PlayerProvider, PlayerSlot, Reactions, SongScroll, Timeline } from "@/components/Listening";
 import { SongOfDayButton } from "@/components/SongOfDayButton";
 import { Masthead } from "@/components/Masthead";
 import { db } from "@/lib/db";
 import { countComments, getComment, listComments, listMoments } from "@/lib/comments";
 import { paletteStyle } from "@/lib/palette";
+import { getPicks } from "@/lib/picks";
 import { reactionHeat } from "@/lib/reactions";
 import { getViewer } from "@/lib/session";
 import { getItem, getPalette } from "@/lib/spotify/cached";
@@ -42,12 +43,14 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
   const [item, viewer, total] = await Promise.all([getItem(t.type, t.id), getViewer(), countComments(db, t)]);
   if (!item && total === 0) notFound();
 
-  const [initial, moments, heat, palette] = await Promise.all([
+  const [initial, moments, heat, palette, myPicks] = await Promise.all([
     listComments(db, t, "top", 0, viewer?.id),
     t.type === "track" ? listMoments(db, t) : [],
     t.type === "track" ? reactionHeat(db, t.id) : [],
     getPalette(item?.thumbnail),
+    viewer && t.type === "track" ? getPicks(db, viewer.id) : [],
   ]);
+  const myPick = myPicks.find((p) => p.trackId === t.id);
   const c = (await searchParams).c;
   const shared = typeof c === "string" && UUID.test(c) ? await getComment(db, c, viewer?.id) : null;
   const pinned = shared && shared.targetId === t.id ? shared : null;
@@ -72,9 +75,11 @@ async function ItemPage({ params, searchParams }: PageProps<"/[type]/[id]">) {
         <div className="stage">
           <PlayerSlot target={t} title={title} />
           <Timeline />
-          {t.type === "track" && <Reactions />}
+          {myPick && <MySecond initial={myPick.atMs ?? null} />}
+          {t.type === "track" && <Reactions signedIn={!!viewer} />}
           <NowPlaying top={pinned ?? top} />
         </div>
+        {t.type === "track" && (moments.length > 0 || heat.length > 0) && <SongScroll cover={item?.thumbnail ?? null} />}
         <main className="thread">
           <Comments key={t.id} target={t} initial={initial} total={total} viewer={viewer} pinned={pinned} />
         </main>

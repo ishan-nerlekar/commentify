@@ -68,7 +68,7 @@ async function recentCount(db: DB, userId: string, interval: string) {
 
 export async function postComment(
   db: DB,
-  author: { id: string; handle: string | null; isAnonymous?: boolean },
+  author: { id: string; handle: string | null },
   t: Target,
   raw: string,
   atMs?: number | null,
@@ -78,7 +78,7 @@ export async function postComment(
   if (!body) return { ok: false, error: "Write something first." };
   if (body.length > MAX_LENGTH) return { ok: false, error: `Keep it under ${MAX_LENGTH} characters.` };
   // Guest accounts are free to make, so they get tighter limits.
-  const [perMinute, perDay] = author.isAnonymous ? [3, 30] : [5, 100];
+  const [perMinute, perDay] = [5, 100];
   if ((await recentCount(db, author.id, "1 minute")) >= perMinute) return { ok: false, error: "You're posting fast. Wait a minute and try again." };
   if ((await recentCount(db, author.id, "1 day")) >= perDay) return { ok: false, error: `That's ${perDay} comments today. Come back tomorrow.` };
   const [row] = await db

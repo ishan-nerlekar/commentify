@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
 import type { DB } from "@/lib/db";
-import { commentLikes, comments, picks, user } from "@/lib/db/schema";
 import { postComment, toggleLike } from "@/lib/comments";
-import { alsoPicked, getPicks, hottestMoments, profileByHandle, savePicks, setSongOfTheDay, songOfTheDay } from "@/lib/picks";
+import { alsoPicked, getPicks, hottestMoments, profileByHandle, savePicks, setSecond, setSongOfTheDay, songOfTheDay } from "@/lib/picks";
+import { findTwin, wave, wavesFor } from "@/lib/twins";
 import { alsoFelt, react, reactionHeat, userMoments } from "@/lib/reactions";
 import { tasteMatch } from "@/lib/match";
-import { mergeGuest } from "@/lib/accounts";
 import { freshDb, makeUser } from "./helpers";
 
 const [A, B, C, D, E] = ["0aQ1Lz7nPq4XcVb2RsTu9w", "1bR2Ma8oQr5YdWc3StUv0x", "2cS3Nb9pRs6ZeXd4TuVw1y", "3dT4Oc0qSt7AfYe5UvWx2z", "4eU5Pd1rTu8BgZf6VwXy3a"];
@@ -87,14 +85,6 @@ describe("reactions", () => {
   });
 });
 
-describe("guest limits", () => {
-  it("lets guests post 3 a minute", async () => {
-    const guest = { ...(await makeUser(db)), isAnonymous: true };
-    for (let i = 0; i < 3; i++) expect((await postComment(db, guest, { type: "track", id: A }, `c${i}`)).ok).toBe(true);
-    expect((await postComment(db, guest, { type: "track", id: A }, "c4")).ok).toBe(false);
-  });
-});
-
 describe("taste match", () => {
   it("scores shared songs, artists and moments, and never zero", () => {
     const none = tasteMatch({ picks: [pick(A, "X")], moments: [] }, { picks: [pick(B, "Y")], moments: [] });
@@ -110,24 +100,48 @@ describe("taste match", () => {
   });
 });
 
-describe("guest to Google", () => {
-  it("moves comments, likes, reactions, picks and handle to the account", async () => {
-    const guest = await makeUser(db, "night_owl");
-    const account = await makeUser(db, null);
-    const other = await makeUser(db);
-    const mine = await postComment(db, guest, { type: "track", id: A }, "hello", 1000);
-    const theirs = await postComment(db, other, { type: "track", id: A }, "yo");
-    if (!mine.ok || !theirs.ok) throw new Error();
-    await toggleLike(db, guest.id, theirs.comment.id);
-    await toggleLike(db, account.id, theirs.comment.id);
-    await react(db, guest.id, A, "🔥", 2000);
-    await savePicks(db, guest.id, [pick(A)]);
-    await mergeGuest(db, guest.id, account.id);
-    await db.delete(user).where(sql`${user.id} = ${guest.id}`);
-    expect((await db.select().from(comments).where(sql`${comments.userId} = ${account.id}`)).length).toBe(1);
-    expect((await db.select().from(commentLikes)).length).toBe(1);
-    expect((await userMoments(db, account.id)).length).toBe(2);
-    expect((await db.select().from(picks)).map((p) => p.userId)).toEqual([account.id]);
-    expect((await db.select({ h: user.handle }).from(user).where(sql`${user.id} = ${account.id}`))[0].h).toBe("night_owl");
+describe("your second", () => {
+  it("sets a whole second on a picked song only, and keeps it when picks change", async () => {
+    const u = await makeUser(db);
+    await savePicks(db, u.id, [pick(A), pick(B)]);
+    expect(await setSecond(db, u.id, A, 130_400)).toEqual({ ok: true });
+    expect((await setSecond(db, u.id, C, 1000)).ok).toBe(false);
+    expect((await setSecond(db, u.id, A, -5)).ok).toBe(false);
+    await savePicks(db, u.id, [pick(B), pick(A), pick(C)]);
+    const p = await getPicks(db, u.id);
+    expect(p.find((x) => x.trackId === A)?.atMs).toBe(130_000);
+    expect(p.find((x) => x.trackId === C)?.atMs).toBeNull();
+  });
+});
+
+describe("audio twin", () => {
+  it("finds the closest overlapping person with a handle, counting shared seconds", async () => {
+    const me = await makeUser(db);
+    const close = await makeUser(db, "close_one");
+    const closer = await makeUser(db, "closer_one");
+    const noHandle = await makeUser(db, null);
+    const stranger = await makeUser(db);
+    await savePicks(db, me.id, [pick(A, "The Weeknd"), pick(B, "Daft Punk")]);
+    await savePicks(db, close.id, [pick(C, "the weeknd")]);
+    await savePicks(db, closer.id, [pick(A, "The Weeknd"), pick(D, "Someone")]);
+    await savePicks(db, noHandle.id, [pick(A, "The Weeknd"), pick(B, "Daft Punk")]);
+    await savePicks(db, stranger.id, [pick(E, "Nobody")]);
+    await setSecond(db, me.id, A, 130_000);
+    await setSecond(db, closer.id, A, 131_000);
+    const t = await findTwin(db, me.id);
+    expect(t?.handle).toBe("closer_one");
+    expect(t?.sharedTracks).toEqual([A]);
+    expect(t?.sharedMoments).toHaveLength(1);
+    expect(await findTwin(db, stranger.id)).toBeNull();
+  });
+
+  it("makes a match mutual when both wave, and lists who waved", async () => {
+    const a = await makeUser(db, "aa_ears");
+    const b = await makeUser(db, "bb_ears");
+    expect(await wave(db, a.id, "BB_ears")).toEqual({ ok: true, mutual: false });
+    expect((await wave(db, a.id, "aa_ears")).ok).toBe(false);
+    expect(await wavesFor(db, b.id)).toEqual([{ handle: "aa_ears", mutual: false }]);
+    expect(await wave(db, b.id, "aa_ears")).toEqual({ ok: true, mutual: true });
+    expect(await wavesFor(db, b.id)).toEqual([{ handle: "aa_ears", mutual: true }]);
   });
 });

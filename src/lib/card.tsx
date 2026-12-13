@@ -96,3 +96,48 @@ export async function renderPicksCard(
     },
   );
 }
+
+export const storySize = { width: 1080, height: 1920 };
+
+/** The 9:16 story: your 4 songs, each with the second that gets you set huge. */
+export async function renderStoryCard(
+  handle: string,
+  songs: { title: string; thumbnail: string | null; second: string | null }[],
+  p: Palette = defaultPalette,
+) {
+  const [bold, regular] = await fonts;
+  return new ImageResponse(
+    (
+      <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: "110px 80px 90px", backgroundColor: p.bg, backgroundImage: `radial-gradient(circle at 20% 0%, ${p.glow}66, transparent 55%)`, color: "#f4f2f7", fontFamily: "Archivo Narrow" }}>
+        <div style={{ display: "flex", fontSize: 54, opacity: 0.8 }}>@{clip(handle, 24)}&apos;s 4 songs</div>
+        <div style={{ display: "flex", fontSize: 72, fontWeight: 700, lineHeight: 1, marginTop: 12 }}>and the second that gets me</div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>
+          {songs.slice(0, 4).map((s, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", marginTop: i ? 44 : 0 }}>
+              {s.thumbnail ? (
+                <img src={s.thumbnail} width={250} height={250} style={{ borderRadius: 8 }} alt="" />
+              ) : (
+                <div style={{ width: 250, height: 250, background: p.surface, borderRadius: 8 }} />
+              )}
+              <div style={{ display: "flex", flexDirection: "column", marginLeft: 44, flex: 1 }}>
+                <div style={{ display: "flex", fontSize: 140, fontWeight: 700, lineHeight: 0.9, color: s.second ? p.glow : "#f4f2f760" }}>{s.second ?? "?:??"}</div>
+                <div style={{ display: "flex", fontSize: 44, marginTop: 10 }}>{clip(s.title, 26)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", fontSize: 40 }}>
+          <span style={{ opacity: 0.85 }}>Find your audio twin</span>
+          <span style={{ fontWeight: 700, fontSize: 52 }}>Cuenote</span>
+        </div>
+      </div>
+    ),
+    {
+      ...storySize,
+      fonts: [
+        { name: "Archivo Narrow", data: bold, weight: 700, style: "normal" },
+        { name: "Archivo Narrow", data: regular, weight: 400, style: "normal" },
+      ],
+    },
+  );
+}

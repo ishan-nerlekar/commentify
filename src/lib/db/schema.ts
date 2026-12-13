@@ -111,6 +111,8 @@ export const picks = pgTable(
     // shortcut: artist names come from the picker's search result (client-supplied); only used for taste match.
     artists: text("artists").notNull().default(""),
     position: integer("position").notNull(),
+    // "The second that gets me" in this song, whole seconds in ms.
+    atMs: integer("at_ms"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.position] }), index("picks_track").on(t.trackId)],
@@ -137,3 +139,18 @@ export const songOfDay = pgTable("song_of_day", {
   day: text("day").primaryKey(), // YYYY-MM-DD, UTC
   trackId: text("track_id").notNull(),
 });
+
+/** "Hi" to an audio twin. Two waves in opposite directions make a mutual match. */
+export const waves = pgTable(
+  "waves",
+  {
+    fromUser: text("from_user")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUser: text("to_user")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fromUser, t.toUser] }), index("waves_to").on(t.toUser)],
+);

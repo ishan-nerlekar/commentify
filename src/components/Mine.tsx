@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { setHandleAction } from "@/app/actions";
-import { randomHandle } from "@/lib/format";
+import Link from "next/link";
+import { useState } from "react";
 import { SongPicker, type Picked } from "./SongPicker";
 
 export function EditPicks({ initial }: { initial: Picked[] }) {
@@ -18,12 +17,9 @@ export function EditPicks({ initial }: { initial: Picked[] }) {
   );
 }
 
-/** Share links for your 4 songs and for taste match. A guest picks a handle first, since the link is built from it. */
-export function ShareMine({ handle: initial }: { handle: string | null }) {
-  const [handle, setHandle] = useState(initial);
-  const [draft, setDraft] = useState(randomHandle);
+/** Share links for your 4 songs and for taste match. */
+export function ShareMine({ handle }: { handle: string | null }) {
   const [note, setNote] = useState<string | null>(null);
-  const [pending, start] = useTransition();
 
   async function share(path: string, text: string) {
     const url = `${location.origin}${path}`;
@@ -33,32 +29,33 @@ export function ShareMine({ handle: initial }: { handle: string | null }) {
     setTimeout(() => setNote(null), 2000);
   }
 
+  // The 9:16 image goes straight into the share sheet (Instagram, WhatsApp…) where files can be shared; otherwise it downloads.
+  async function story() {
+    setNote("Making your story…");
+    const blob = await fetch(`/u/${handle}/story`).then((r) => (r.ok ? r.blob() : null));
+    if (!blob) return setNote("Pick your songs first.");
+    const file = new File([blob], `cuenote-${handle}.png`, { type: "image/png" });
+    setNote(null);
+    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   if (!handle)
     return (
-      <form
-        className="handle-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          start(async () => {
-            const r = await setHandleAction(draft);
-            if (r.ok) setHandle(draft.trim().replace(/^@/, "").toLowerCase());
-            else setNote(r.error);
-          });
-        }}
-      >
-        <label htmlFor="share-handle">Your link: /u/</label>
-        <input id="share-handle" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={21} autoComplete="off" />
-        <button className="button" disabled={pending}>
-          Get my link
-        </button>
-        {note && <span className="error">{note}</span>}
-      </form>
+      <Link href="/welcome" className="button">
+        Pick a handle to get your link
+      </Link>
     );
 
   return (
     <div className="share-row">
       <button type="button" className="button" onClick={() => share(`/u/${handle}`, "My 4 songs on Cuenote")}>
         Share my 4
+      </button>
+      <button type="button" className="button quiet-inline" onClick={story}>
+        Story
       </button>
       <button type="button" className="button quiet-inline" onClick={() => share(`/match/${handle}`, "How alike are our ears?")}>
         How alike are our ears?

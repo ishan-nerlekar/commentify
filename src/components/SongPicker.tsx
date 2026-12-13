@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { savePicksAction } from "@/app/actions";
-import { ensureGuest } from "@/lib/auth-client";
 import type { Hit } from "@/lib/spotify/search";
 import { useSuggest } from "./useSuggest";
 
@@ -29,7 +28,6 @@ export function SongPicker({ initial = [], onDone }: { initial?: Picked[]; onDon
 
   const save = () =>
     start(async () => {
-      await ensureGuest();
       const r = await savePicksAction(chosen.map((c) => ({ trackId: c.id, artists: c.artists })));
       if (!r.ok) return setError(r.error);
       onDone?.();

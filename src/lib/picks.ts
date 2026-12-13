@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { rowsOf, type DB } from "./db";
 import { comments, picks, songOfDay, user } from "./db/schema";
+import { moment } from "./comments";
 import { isSpotifyId } from "./spotify/links";
 
-export type Pick = { trackId: string; artists: string };
+export type Pick = { trackId: string; artists: string; atMs?: number | null };
 export type Moment = { atMs: number; body: string; likeCount: number };
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -15,13 +16,27 @@ export async function savePicks(db: DB, userId: string, input: Pick[]): Promise<
     .map((p) => ({ trackId: p.trackId, artists: String(p.artists ?? "").slice(0, 200) }))
     .filter((p, i, all) => all.findIndex((q) => q.trackId === p.trackId) === i);
   if (clean.length < 1 || clean.length > 4 || clean.length !== input.length) return { ok: false, error: "Pick up to four different songs." };
+  // Songs that stay keep the second you set for them.
+  const kept = new Map((await getPicks(db, userId)).map((p) => [p.trackId, p.atMs ?? null]));
   await db.delete(picks).where(eq(picks.userId, userId));
-  await db.insert(picks).values(clean.map((p, position) => ({ userId, position, ...p })));
+  await db.insert(picks).values(clean.map((p, position) => ({ userId, position, ...p, atMs: kept.get(p.trackId) ?? null })));
   return { ok: true };
 }
 
+/** "The second that gets me": only on a song you picked. */
+export async function setSecond(db: DB, userId: string, trackId: string, atMs: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const at = moment(atMs);
+  if (at === null || !isSpotifyId(trackId)) return { ok: false, error: "That second didn't register. Try again." };
+  const done = await db
+    .update(picks)
+    .set({ atMs: at })
+    .where(and(eq(picks.userId, userId), eq(picks.trackId, trackId)))
+    .returning({ trackId: picks.trackId });
+  return done.length ? { ok: true } : { ok: false, error: "Pick this song as one of your 4 first." };
+}
+
 export async function getPicks(db: DB, userId: string): Promise<Pick[]> {
-  return db.select({ trackId: picks.trackId, artists: picks.artists }).from(picks).where(eq(picks.userId, userId)).orderBy(asc(picks.position));
+  return db.select({ trackId: picks.trackId, artists: picks.artists, atMs: picks.atMs }).from(picks).where(eq(picks.userId, userId)).orderBy(asc(picks.position));
 }
 
 export async function profileByHandle(db: DB, handle: string) {

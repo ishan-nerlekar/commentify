@@ -1,10 +1,6 @@
-import { anonymousClient } from "better-auth/client/plugins";
+import { oneTapClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
-export const authClient = createAuthClient({ plugins: [anonymousClient()] });
+export const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
-/** Makes sure the visitor has an account (a guest one if needed) before they act. */
-export async function ensureGuest() {
-  const { data } = await authClient.getSession();
-  if (!data) await authClient.signIn.anonymous();
-}
+export const authClient = createAuthClient({ plugins: [oneTapClient({ clientId: googleClientId })] });

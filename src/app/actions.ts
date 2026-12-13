@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { deleteComment, listComments, postComment, setHandle, toggleLike, type CommentView } from "@/lib/comments";
-import { savePicks, setSongOfTheDay, type Pick } from "@/lib/picks";
+import { savePicks, setSecond, setSongOfTheDay, type Pick } from "@/lib/picks";
+import { wave } from "@/lib/twins";
 import { alsoFelt, react } from "@/lib/reactions";
 import { adminEmails, getViewer } from "@/lib/session";
 import { isSpotifyId, isTargetType, type Target } from "@/lib/spotify/links";
@@ -50,13 +51,6 @@ export async function pickHandle(_prev: string | null, form: FormData): Promise<
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }
 
-/** The handle sheet a guest sees before their first comment. */
-export async function setHandleAction(handle: string) {
-  const viewer = await getViewer();
-  if (!viewer) return { ok: false as const, error: "Reload the page and try again." };
-  return setHandle(db, viewer.id, String(handle ?? ""));
-}
-
 export async function savePicksAction(input: Pick[]) {
   const viewer = await getViewer();
   if (!viewer) return { ok: false as const, error: "Reload the page and try again." };
@@ -75,4 +69,21 @@ export async function makeSongOfDay(trackId: string) {
   const viewer = await getViewer();
   if (!viewer?.isAdmin) return false;
   return setSongOfTheDay(db, trackId);
+}
+
+/** "The second that gets me" for one of your picks. */
+export async function setSecondAction(trackId: string, atMs: number) {
+  const viewer = await getViewer();
+  if (!viewer) return { ok: false as const, error: "Sign in to save your second." };
+  const r = await setSecond(db, viewer.id, String(trackId ?? ""), Number(atMs));
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function waveAction(handle: string) {
+  const viewer = await getViewer();
+  if (!viewer?.handle) return { ok: false as const, error: "Pick a handle first." };
+  const r = await wave(db, viewer.id, String(handle ?? ""));
+  if (r.ok) refresh();
+  return r;
 }

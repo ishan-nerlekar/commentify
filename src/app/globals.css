@@ -59,7 +59,8 @@ img {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
-  overflow: hidden;
+  /* clip, not hidden: hidden would make this a scroll container and break the sticky scroll stages. */
+  overflow: clip;
   padding: 0 var(--gutter) 96px;
   background:
     radial-gradient(120% 70% at 15% -10%, color-mix(in srgb, var(--glow) 26%, transparent), transparent 62%),
@@ -1203,4 +1204,422 @@ img {
 .suggestions.suggest-status {
   margin: 0;
   padding: 12px 14px;
+}
+
+/* ---------- Your second, twin, waves ---------- */
+
+.my-second {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.my-second.unset {
+  color: var(--glow);
+}
+
+.my-second-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 18px 0 4px;
+}
+
+.composer.signed-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.twin {
+  margin-top: 56px;
+}
+
+.twin-card {
+  position: relative;
+  padding: 28px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--line);
+  max-width: 640px;
+}
+
+.twin-name {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+  font-stretch: 62%;
+  line-height: 1;
+}
+
+.twin-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.twin-mutual {
+  font-weight: 700;
+  color: var(--glow);
+}
+
+.twin-songs {
+  margin-top: 22px;
+}
+
+.waved {
+  margin-top: 28px;
+}
+
+.waved-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.waved ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.waved li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+/* ---------- Scroll: the cover arc ---------- */
+
+.arc {
+  position: relative;
+  margin: 24px 0;
+}
+
+.arc-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  align-items: center;
+  padding: 72px 0 32px;
+  overflow: hidden;
+}
+
+.arc-view {
+  perspective: 1400px;
+  perspective-origin: 50% 40%;
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.arc-ring {
+  --w: min(42vw, 280px);
+  --r: calc(var(--w) / (2 * tan(180deg / var(--n))) * 1.25);
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  /* Pull the ring back by its radius so the front cover sits at screen depth, then turn it. */
+  transform: translateZ(calc(-1 * var(--r))) rotateY(var(--turn, 0deg));
+  will-change: transform;
+}
+
+.arc-card {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(var(--a)) translateZ(var(--r));
+  backface-visibility: hidden;
+  border-radius: 10px;
+  overflow: hidden;
+  filter: brightness(0.45) saturate(0.7);
+  transition: filter 300ms ease;
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.8);
+}
+
+.arc-card.front {
+  filter: none;
+  box-shadow: 0 40px 90px -30px color-mix(in srgb, var(--glow) 70%, transparent);
+}
+
+.arc-card img,
+.arc-card .cover-blank {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arc-card-title {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px 12px 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.7));
+  opacity: 0;
+}
+
+.arc-card:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 4px;
+}
+
+.arc-caption {
+  margin: 0;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+
+.arc-caption strong {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-weight: 800;
+  font-stretch: 62%;
+  line-height: 1;
+}
+
+.arc-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+/* ---------- Scroll: the comment tape ---------- */
+
+.tape {
+  /* Full bleed, a little wider than the screen so the tilted ends never show. */
+  width: 110vw;
+  margin: 8px 0 36px calc(50% - 55vw);
+  overflow: hidden;
+  transform: rotate(-2.5deg);
+  background: var(--glow);
+  color: var(--bg);
+}
+
+.tape p {
+  margin: 0;
+  padding: 14px 0;
+  display: flex;
+  gap: 48px;
+  white-space: nowrap;
+  font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+  font-weight: 800;
+  font-stretch: 62%;
+  width: max-content;
+}
+
+.tape span::after {
+  content: "✦";
+  margin-left: 48px;
+}
+
+/* ---------- Scroll: through the song ---------- */
+
+.song-scroll {
+  position: relative;
+  margin: 40px 0 24px;
+}
+
+.song-scroll-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  overflow: hidden;
+  padding: 0 64px 0 0;
+}
+
+.song-scroll-cover {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(70vw, 520px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  /* From a close-up to the whole cover over the first third of the song, then it dims back behind the words. */
+  transform: translate(-50%, -50%) scale(calc(2.6 - 1.6 * min(1, var(--p, 1) * 3)));
+  opacity: calc(0.85 - 0.6 * min(1, var(--p, 1) * 3));
+  z-index: -1;
+  filter: saturate(1.1);
+}
+
+.song-scroll-label {
+  margin: 0;
+}
+
+.song-scroll-clock {
+  font-size: clamp(5rem, 22vw, 15rem);
+  font-weight: 800;
+  font-stretch: 62%;
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.song-scroll-clock .muted {
+  font-size: 0.22em;
+  letter-spacing: 0;
+}
+
+.song-scroll-rail {
+  position: absolute;
+  top: 12svh;
+  bottom: 12svh;
+  right: 18px;
+  width: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 2px;
+  background: linear-gradient(var(--glow) calc(var(--p, 0) * 100%), var(--line) 0);
+}
+
+.song-scroll-rail li {
+  position: absolute;
+  left: -5px;
+  width: 14px;
+  height: 2px;
+  background: var(--text);
+}
+
+.song-scroll-rail li.heat {
+  left: -9px;
+  width: 22px;
+  background: var(--glow);
+}
+
+.song-scroll-now {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  max-width: 34ch;
+  min-height: 9em;
+}
+
+.song-scroll-now blockquote {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.4rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.08;
+  animation: surface 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.song-scroll-now cite {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.95rem;
+  font-style: normal;
+  font-weight: 500;
+  font-stretch: 100%;
+  color: var(--muted);
+}
+
+.song-scroll-felt {
+  margin: 0;
+  font-size: 1.6rem;
+  animation: surface 300ms ease-out;
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* CSS scroll timelines (all major browsers since Oct 2026): the tape slides and the home headline breathes out as you scroll. */
+@supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+  .tape p {
+    animation: tape linear both;
+    animation-timeline: view();
+  }
+
+  .home-title {
+    animation: breathe linear both;
+    animation-timeline: scroll();
+    animation-range: 0 70vh;
+  }
+}
+
+@keyframes tape {
+  from {
+    transform: translateX(5%);
+  }
+  to {
+    transform: translateX(-55%);
+  }
+}
+
+@keyframes breathe {
+  to {
+    font-stretch: 112%;
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc {
+    height: auto !important;
+  }
+
+  .arc-stage {
+    position: static;
+    height: auto;
+    display: block;
+  }
+
+  .arc-view {
+    perspective: none;
+    height: auto;
+  }
+
+  .arc-ring {
+    width: auto;
+    aspect-ratio: auto;
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 20px;
+  }
+
+  .arc-card {
+    position: relative;
+    transform: none;
+    filter: none;
+    aspect-ratio: 1;
+  }
+
+  .arc-card-title {
+    opacity: 1;
+  }
+
+  .arc-caption,
+  .arc-hint {
+    display: none;
+  }
+
+  .song-scroll {
+    height: auto !important;
+  }
+
+  .song-scroll-stage {
+    position: static;
+    height: auto;
+    padding: 40px 0;
+  }
+
+  .tape p,
+  .home-title {
+    animation: none;
+  }
 }

@@ -7,6 +7,7 @@ import { Masthead } from "@/components/Masthead";
 import { ShareMine } from "@/components/Mine";
 import { SongCards } from "@/components/SongCards";
 import { SongPicker } from "@/components/SongPicker";
+import { SignInButton } from "@/components/SignIn";
 import { db } from "@/lib/db";
 import { clock } from "@/lib/format";
 import { tasteMatch } from "@/lib/match";
@@ -53,8 +54,8 @@ async function MatchView({ params }: PageProps<"/match/[handle]">) {
     return (
       <div className="hero">
         <h1 className="home-title">How alike are your ears and @{them.handle}&apos;s?</h1>
-        <p className="lede">Pick 4 songs you&apos;d play on repeat to find out. No sign-up.</p>
-        <SongPicker />
+        <p className="lede">Pick 4 songs you&apos;d play on repeat to find out.</p>
+        {viewer ? <SongPicker /> : <SignInButton label="Continue with Google" />}
       </div>
     );
 

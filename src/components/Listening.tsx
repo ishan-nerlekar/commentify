@@ -1,12 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { reactAction } from "@/app/actions";
-import { ensureGuest } from "@/lib/auth-client";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { reactAction, setSecondAction } from "@/app/actions";
 import type { CommentView, Moment } from "@/lib/comments";
 import { EMOJIS, type Heat } from "@/lib/reactions-shared";
 import { clock, count } from "@/lib/format";
 import type { Target } from "@/lib/spotify/links";
+import { signIn } from "./SignIn";
 
 // Spotify's iFrame API (embeds): plays the song on the page and reports where it is.
 type Controller = {
@@ -203,15 +203,15 @@ export function NowPlaying({ top }: { top: CommentView | null }) {
 }
 
 /** One-tap reactions at the second that's playing, and the ones others left floating up as the song reaches them. */
-export function Reactions() {
+export function Reactions({ signedIn }: { signedIn: boolean }) {
   const p = usePlayer()!;
   const second = Math.floor(p.position / 1000);
   const floating = p.playing ? p.heat.filter((h) => h.s === second) : [];
 
   async function tap(e: string) {
+    if (!signedIn) return signIn();
     const at = p.position;
     p.addReaction(e, at);
-    await ensureGuest();
     const r = await reactAction(p.trackId, e, at);
     if (!r.ok) p.say(r.error);
     else if (r.alsoFelt) p.say(`${r.alsoFelt === 1 ? "1 person" : `${r.alsoFelt} people`} felt this at ${clock(at)} too`);
@@ -237,5 +237,119 @@ export function Reactions() {
         <span className="muted">{p.started ? `React at ${clock(p.position)}` : "Press play, then react at any second"}</span>
       </div>
     </div>
+  );
+}
+
+/** On a song you picked: tap the second that gets you. It goes on your story and counts toward your audio twin. */
+export function MySecond({ initial }: { initial: number | null }) {
+  const p = usePlayer()!;
+  const [mine, setMine] = useState(initial);
+  const [pending, setPending] = useState(false);
+
+  async function save() {
+    const at = Math.floor(p.position / 1000) * 1000;
+    setPending(true);
+    const r = await setSecondAction(p.trackId, at);
+    setPending(false);
+    if (!r.ok) return p.say(r.error);
+    setMine(at);
+    p.say(`Saved. ${clock(at)} is your second.`);
+  }
+
+  return (
+    <div className="my-second-bar">
+      <button type="button" className="button" disabled={!p.started || pending} onClick={save}>
+        {p.started ? `${clock(p.position)} gets me` : "Press play first"}
+      </button>
+      {mine != null ? (
+        <span>
+          Your second:{" "}
+          <button type="button" className="stamp" onClick={() => p.seek(mine)}>
+            {clock(mine)}
+          </button>
+        </span>
+      ) : (
+        <span className="muted">Which second of this song gets you? Tap it as it plays.</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Scroll through the song: a tall section where scroll position is song time. The clock counts up as you go
+ * (after Monet 100's scroll counter), the cover pulls back from a close-up (after Rebellion Records), and the
+ * note written nearest each second surfaces as you pass it. "Play from" jumps the real player there.
+ */
+export function SongScroll({ cover }: { cover: string | null }) {
+  const p = usePlayer()!;
+  const ref = useRef<HTMLElement>(null);
+  const [sec, setSec] = useState(0);
+  const last = Math.max(0, ...p.moments.map((m) => m.atMs), ...p.heat.map((h) => h.s * 1000));
+  const total = Math.max(60, Math.round((p.duration || last + 20_000) / 1000));
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const r = el.getBoundingClientRect();
+      const progress = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+      if (!still) el.style.setProperty("--p", progress.toFixed(4));
+      setSec(Math.round(progress * total));
+    };
+    const onScroll = () => (frame ||= requestAnimationFrame(update));
+    update();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [total]);
+
+  // The best-liked note within 4 seconds of where you are, and what people tapped right around here.
+  const near = p.moments.filter((m) => Math.abs(m.atMs / 1000 - sec) <= 4).sort((a, b) => b.likeCount - a.likeCount)[0];
+  const felt = Object.entries(
+    p.heat.filter((h) => Math.abs(h.s - sec) <= 2).reduce<Record<string, number>>((acc, h) => ({ ...acc, [h.e]: (acc[h.e] ?? 0) + h.n }), {}),
+  );
+  const peak = Math.max(1, ...p.heat.map((h) => h.n));
+
+  return (
+    <section ref={ref} className="song-scroll" style={{ height: `${Math.min(420, 120 + total)}vh` }} aria-label="Scroll through the song">
+      <div className="song-scroll-stage">
+        {cover && <img className="song-scroll-cover" src={cover} alt="" aria-hidden />}
+        <p className="song-scroll-label muted">Scroll through the song</p>
+        <div className="song-scroll-clock" aria-live="off">
+          {clock(sec * 1000)}
+          <span className="muted"> / {clock(total * 1000)}</span>
+        </div>
+        <ol className="song-scroll-rail" aria-hidden>
+          {p.moments.map((m) => (
+            <li key={m.id} style={{ top: `${(m.atMs / 1000 / total) * 100}%` }} />
+          ))}
+          {p.heat.map((h, i) => (
+            <li key={`h${i}`} className="heat" style={{ top: `${(h.s / total) * 100}%`, opacity: 0.25 + (0.75 * h.n) / peak }} />
+          ))}
+        </ol>
+        <div className="song-scroll-now">
+          {near ? (
+            <blockquote key={near.id}>
+              “{near.body}”<cite>@{near.handle ?? "listener"} at {clock(near.atMs)}</cite>
+            </blockquote>
+          ) : (
+            <p className="muted">Nothing written at {clock(sec * 1000)} yet.</p>
+          )}
+          {felt.length > 0 && (
+            <p className="song-scroll-felt" key={sec}>
+              {felt.map(([e, n]) => `${e} ${n}`).join("   ")}
+            </p>
+          )}
+          <button type="button" className="button quiet-inline" onClick={() => p.seek(sec * 1000)}>
+            Play from {clock(sec * 1000)}
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }

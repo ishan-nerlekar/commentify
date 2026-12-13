@@ -7,6 +7,9 @@ import { Masthead } from "@/components/Masthead";
 import { SongCards } from "@/components/SongCards";
 import { SongSearch } from "@/components/SongSearch";
 import { SongPicker } from "@/components/SongPicker";
+import { SignInButton } from "@/components/SignIn";
+import { Twin } from "@/components/Twin";
+import { CoverArc } from "@/components/CoverArc";
 import { db } from "@/lib/db";
 import { mostDiscussed, topToday } from "@/lib/comments";
 import { clock, count } from "@/lib/format";
@@ -69,11 +72,19 @@ export default function Home(props: PageProps<"/">) {
 async function Personal() {
   const viewer = await getViewer();
   const mine = viewer ? await getPicks(db, viewer.id) : [];
+  if (!viewer)
+    return (
+      <div className="hero">
+        <h1 className="home-title">Pick 4 songs you&apos;d play on repeat.</h1>
+        <p className="lede">Then find the stranger whose ears match yours, and hear what everyone felt at every second of your songs.</p>
+        <SignInButton label="Continue with Google" />
+      </div>
+    );
   if (!mine.length)
     return (
       <div className="hero">
         <h1 className="home-title">Pick 4 songs you&apos;d play on repeat.</h1>
-        <p className="lede">Then hear what everyone felt at every second of them. No sign-up.</p>
+        <p className="lede">Then find the stranger whose ears match yours.</p>
         <SongPicker />
       </div>
     );
@@ -82,11 +93,12 @@ async function Personal() {
   return (
     <div className="hero hero-mine">
       <h1 className="section-title mine-title">Your 4</h1>
-      <SongCards trackIds={mine.map((p) => p.trackId)} />
+      <SongCards trackIds={mine.map((p) => p.trackId)} seconds={Object.fromEntries(mine.map((p) => [p.trackId, p.atMs]))} />
       <div className="mine-actions">
         <ShareMine handle={viewer!.handle} />
         <EditPicks initial={initial} />
       </div>
+      <Twin />
     </div>
   );
 }
@@ -215,36 +227,51 @@ function HitList({ title, type, hits }: { title: string; type: "track" | "album"
 
 async function Trending() {
   await io(); // live data, never part of the prerendered shell
-  const [discussed, top] = await Promise.all([mostDiscussed(db), topToday(db)]);
+  const [discussed, top] = await Promise.all([mostDiscussed(db, 7, 12), topToday(db)]);
   if (!discussed.length && !top.length)
     return <p className="empty">Quiet so far this week. Find a song below and start the first thread.</p>;
   const items = await Promise.all(discussed.map((d) => getItem(d.type, d.id)));
   const topItems = await Promise.all(top.map((c) => getItem(c.targetType, c.targetId)));
   return (
     <>
-      {discussed.length > 0 && (
-        <section aria-labelledby="discussed">
-          <h2 id="discussed" className="section-title">
-            Most discussed this week
-          </h2>
-          <ul className="shelf">
-            {discussed.map((d, i) => (
-              <li key={d.id}>
-                <Link href={`/${d.type}/${d.id}`}>
-                  {items[i]?.thumbnail ? <img src={items[i]!.thumbnail!} alt="" /> : <span className="cover-blank" />}
-                  <strong>{items[i]?.title ?? "Untitled"}</strong>
-                  <span className="muted">{count(d.count, "comment")}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {discussed.length >= 5 ? (
+        <CoverArc
+          title="Most discussed this week"
+          items={discussed.map((d, i) => ({ href: `/${d.type}/${d.id}`, title: items[i]?.title ?? "Untitled", image: items[i]?.thumbnail ?? null, note: count(d.count, "comment") }))}
+        />
+      ) : (
+        discussed.length > 0 && (
+          <section aria-labelledby="discussed">
+            <h2 id="discussed" className="section-title">
+              Most discussed this week
+            </h2>
+            <ul className="shelf">
+              {discussed.map((d, i) => (
+                <li key={d.id}>
+                  <Link href={`/${d.type}/${d.id}`}>
+                    {items[i]?.thumbnail ? <img src={items[i]!.thumbnail!} alt="" /> : <span className="cover-blank" />}
+                    <strong>{items[i]?.title ?? "Untitled"}</strong>
+                    <span className="muted">{count(d.count, "comment")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
       )}
       {top.length > 0 && (
         <section aria-labelledby="today">
           <h2 id="today" className="section-title">
             Top comments today
           </h2>
+          {/* Sweet Tape-style band: the day's lines slide past as you scroll. Decorative; the list below is the content. */}
+          <div className="tape" aria-hidden>
+            <p>
+              {[...top, ...top].map((c, i) => (
+                <span key={i}>{c.body}</span>
+              ))}
+            </p>
+          </div>
           <ul className="today">
             {top.map((c, i) => (
               <li key={c.id}>
