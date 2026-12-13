@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
-  title: { default: "Hookline", template: "%s on Hookline" },
+  title: { default: "Cuenote", template: "%s on Cuenote" },
   description: "Every song and album on Spotify, with a comment section.",
   // Large previews on X: the share card is the whole point of a posted link.
   twitter: { card: "summary_large_image" },
