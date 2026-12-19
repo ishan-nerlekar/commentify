@@ -8,6 +8,24 @@ export type WallItem = { href: string; title: string; image: string | null; capt
 const COLS = 12; // around the sphere
 const STEP = 360 / COLS;
 const ROWS = [-24, 0, 24]; // degrees of latitude
+const EASE = 0.4; // of the viewport height: how long the wall takes to settle in and to pull away
+
+const smooth = (x: number) => x * x * (3 - 2 * x);
+const unsmooth = (y: number) => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3); // inverse of smooth
+
+/**
+ * Where the wall is at `s` px into its section (`length` px of pinned scrolling, viewport `vh`): how far it has
+ * turned (0..1, easing in and out), and `y`, a vertical offset for the pinned stage. Pinning would stop the wall dead
+ * when it reaches the top and start it dead at the end; instead it keeps drifting up at scroll speed and slows to a
+ * stop over the first EASE of a viewport, and speeds back up over the last, so it never jolts.
+ */
+export function wallMotion(s: number, length: number, vh: number) {
+  const e = EASE * vh;
+  const out = s - (length - e);
+  const y = s < 0 ? e / 2 : s < e ? e / 2 - (s - (s * s) / (2 * e)) : out <= 0 ? 0 : -(Math.min(out, e) ** 2) / (2 * e);
+  const p = smooth(Math.min(1, Math.max(0, (s - e) / Math.max(1, length - 2 * e))));
+  return { p, y };
+}
 
 /**
  * Covers on the inside of a sphere that turns as you scroll past (after Griflan Labs). The cover in the middle row
@@ -16,7 +34,7 @@ const ROWS = [-24, 0, 24]; // degrees of latitude
  */
 export function Wall({ title, items }: { title: string; items: WallItem[] }) {
   const section = useRef<HTMLElement>(null);
-  const [p, setP] = useState(0);
+  const [{ p, y }, setMotion] = useState({ p: 0, y: 0 });
   const cols = Array.from({ length: COLS }, (_, i) => items[i % items.length]);
 
   useEffect(() => {
@@ -26,7 +44,7 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
     const update = () => {
       frame = 0;
       const r = el.getBoundingClientRect();
-      setP(Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))));
+      setMotion(wallMotion(-r.top, r.height - innerHeight, innerHeight));
     };
     const onScroll = () => (frame ||= requestAnimationFrame(update));
     update();
@@ -43,12 +61,14 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
   const front = Math.round(p * (COLS - 1));
   const shown = cols[front];
 
-  // Turning to column i = scrolling to its share of the section.
+  // Turning to column i = scrolling to where wallMotion turns it that far.
   const turnTo = (i: number) => {
     const el = section.current;
     if (!el) return;
     const top = el.getBoundingClientRect().top + scrollY;
-    scrollTo({ top: top + (Math.max(0, Math.min(COLS - 1, i)) / (COLS - 1)) * (el.offsetHeight - innerHeight), behavior: "smooth" });
+    const e = EASE * innerHeight;
+    const t = unsmooth(Math.max(0, Math.min(COLS - 1, i)) / (COLS - 1));
+    scrollTo({ top: top + e + t * (el.offsetHeight - innerHeight - 2 * e), behavior: "smooth" });
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") turnTo(front + 1);
@@ -58,8 +78,8 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
   };
 
   return (
-    <section ref={section} id="rotation" className="wall" style={{ height: `${100 + COLS * 14}vh` }} aria-labelledby="wall-title">
-      <div className="wall-stage" onKeyDown={onKeyDown}>
+    <section ref={section} id="rotation" className="wall" style={{ height: `${100 + COLS * 14 + 2 * EASE * 100}vh` }} aria-labelledby="wall-title">
+      <div className="wall-stage" style={{ transform: `translate3d(0, ${y}px, 0)` }} onKeyDown={onKeyDown}>
         <div className="wall-head">
           <h2 id="wall-title" className="section-title">
             {title}

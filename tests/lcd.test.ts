@@ -17,3 +17,29 @@ describe("lcd", () => {
     expect(mid.slice(4)).toBe("AAAAAAA");
   });
 });
+
+import { wallMotion } from "@/components/Wall";
+
+describe("wallMotion", () => {
+  const vh = 1000, len = 2400, e = 400; // EASE = 0.4
+  const at = (s: number) => wallMotion(s, len, vh);
+  // The stage's speed on screen: -1 is moving up with the page, 0 is pinned still.
+  const speed = (s: number) => (at(s + 1).y - at(s - 1).y) / 2 - (s < 0 || s > len ? 1 : 0);
+
+  it("enters and leaves at scroll speed, with no jump", () => {
+    expect(speed(-50)).toBeCloseTo(-1);
+    expect(speed(1)).toBeCloseTo(-1, 1);
+    expect(speed(len - 1)).toBeCloseTo(-1, 1);
+    expect(speed(len + 50)).toBeCloseTo(-1);
+    expect(Math.abs(at(-0.01).y - at(0.01).y)).toBeLessThan(0.1);
+    expect(Math.abs(at(len - 0.01).y - at(len + 0.01).y)).toBeLessThan(0.1);
+  });
+
+  it("holds still while it turns, from the first cover to the last", () => {
+    expect(at(e).y).toBe(0);
+    expect(at(len - e).y).toBe(0);
+    expect(at(e).p).toBe(0);
+    expect(at(len - e).p).toBe(1);
+    expect(at(len / 2).p).toBeCloseTo(0.5);
+  });
+});
