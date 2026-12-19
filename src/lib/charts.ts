@@ -1,4 +1,6 @@
-import { cacheLife } from "next/cache";
+import { sql } from "drizzle-orm";
+import { after } from "next/server";
+import { db, rowsOf } from "./db";
 import { search } from "./spotify/cached";
 import type { Hit } from "./spotify/search";
 
@@ -52,15 +54,42 @@ export function combine(charts: Entry[][]): Entry[] {
   return [...score.values()].sort((a, b) => b.points - a.points).map((s) => s.entry);
 }
 
-/** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Empty if no chart can be read. */
-export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
-  "use cache";
+const FRESH_HOURS = 6;
+
+/**
+ * The stored chart, read instantly. When it's missing or older than FRESH_HOURS, one request (whichever claims it)
+ * refreshes it after its response has gone out, so no page ever waits on Apple or Spotify.
+ */
+export async function storedChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
+  const [row] = rowsOf<{ items: ChartItem[]; stale: boolean }>(
+    await db.execute(sql`select items, fetched_at < now() - make_interval(hours => ${FRESH_HOURS}) as stale from charts where kind = ${kind}`),
+  );
+  if (!row || row.stale) after(() => refreshChart(kind));
+  return (row?.items ?? []).slice(0, limit);
+}
+
+async function refreshChart(kind: Kind) {
+  // Claim the refresh by moving fetched_at to now: concurrent requests see it fresh and skip.
+  const claimed = rowsOf(
+    await db.execute(sql`insert into charts (kind) values (${kind})
+      on conflict (kind) do update set fetched_at = now()
+      where charts.fetched_at < now() - make_interval(hours => ${FRESH_HOURS}) returning kind`),
+  );
+  if (!claimed.length) return;
+  const items = await fetchChart(kind, 12);
+  if (items.length >= 4) await db.execute(sql`update charts set items = ${JSON.stringify(items)}::jsonb, fetched_at = now() where kind = ${kind}`);
+  // Too little came back: keep the old chart and try again in ten minutes.
+  else await db.execute(sql`update charts set fetched_at = now() - make_interval(hours => ${FRESH_HOURS}) + interval '10 minutes' where kind = ${kind}`);
+}
+
+/** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Slow: call only in the background. */
+async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
   // One store at a time with one retry: Apple turns away bursts, and a chart missing big markets isn't worldwide.
   const charts: Entry[][] = [];
   for (const store of STORES)
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await fetch(feed(store, kind));
+        const res = await fetch(feed(store, kind), { signal: AbortSignal.timeout(5000) });
         if (res.ok) {
           const results = ((await res.json())?.feed?.results ?? []) as Entry[];
           if (results.length) charts.push(results);
@@ -69,11 +98,9 @@ export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
       } catch {}
       await new Promise((r) => setTimeout(r, 400));
     }
+  // A chart missing big markets isn't worldwide: better to keep the last good one.
+  if (charts.length < STORES.length - 2) return [];
   const entries = combine(charts);
-  if (!entries.length) {
-    cacheLife({ stale: 30, revalidate: 60, expire: 120 }); // try again soon
-    return [];
-  }
   // A few searches at a time, stopping once there are enough: Spotify rate-limits bursts.
   const found: ChartItem[] = [];
   for (let i = 0; i < Math.min(entries.length, limit + 6) && found.length < limit; i += 3) {
@@ -87,8 +114,5 @@ export async function topChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
     );
     found.push(...batch.filter((a): a is ChartItem => !!a));
   }
-  // Too few matches or stores means something was failing: retry soon instead of keeping it for an hour.
-  if (found.length < Math.min(4, limit) || charts.length < STORES.length - 2) cacheLife({ stale: 30, revalidate: 60, expire: 120 });
-  else cacheLife("hours");
   return found.slice(0, limit);
 }

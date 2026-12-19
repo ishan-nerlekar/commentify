@@ -19,8 +19,8 @@
   --key: #f6f3ee;
   --key-edge: #bdb7ac;
   --glow-edge: #b8380b;
-  --sans: "Inter Tight Variable", system-ui, sans-serif;
-  --dot: "Doto Variable", ui-monospace, monospace;
+  --sans: var(--font-sans), system-ui, sans-serif;
+  --dot: var(--font-dot), ui-monospace, monospace;
   --gutter: clamp(20px, 4vw, 56px);
   --max: 1240px;
   color-scheme: light;

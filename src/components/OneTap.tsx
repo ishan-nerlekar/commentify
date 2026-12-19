@@ -9,10 +9,14 @@ export function OneTap() {
   const router = useRouter();
   useEffect(() => {
     if (!googleClientId) return;
-    const next = location.pathname + location.search;
-    authClient
-      .oneTap({ fetchOptions: { onSuccess: () => router.push(`/welcome?next=${encodeURIComponent(next)}`) } })
-      .catch(() => {}); // dismissed or blocked: the Sign in buttons still work
+    // Wait until the opening has played, so Google's script doesn't compete with the page for bandwidth.
+    const wait = setTimeout(() => {
+      const next = location.pathname + location.search;
+      authClient
+        .oneTap({ fetchOptions: { onSuccess: () => router.push(`/welcome?next=${encodeURIComponent(next)}`) } })
+        .catch(() => {}); // dismissed or blocked: the Sign in buttons still work
+    }, 4000);
+    return () => clearTimeout(wait);
   }, [router]);
   return null;
 }

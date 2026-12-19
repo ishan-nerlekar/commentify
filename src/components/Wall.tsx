@@ -80,7 +80,12 @@ export function Wall({ title, items }: { title: string; items: WallItem[] }) {
                     className={facing ? "tile front" : "tile"}
                     style={{ transform: `rotateY(${i * STEP}deg) rotateX(${lat}deg) translateZ(calc(-1 * var(--r)))` }}
                   >
-                    {it.image ? <img src={it.image} alt="" loading="lazy" /> : <span className="cover-blank" />}
+                    {it.image ? (
+                      // Only the middle row is shown full-size and lit: the dimmed rows get Spotify's 300px cover.
+                      <img src={row === 1 ? it.image : it.image.replace("ab67616d0000b273", "ab67616d00001e02")} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <span className="cover-blank" />
+                    )}
                   </Link>
                 );
               }),

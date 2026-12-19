@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import "@fontsource-variable/doto";
-import "@fontsource-variable/inter-tight";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Transport } from "@/components/Transport";
+
+// Self-hosted and preloaded with the page, so the opening's dot-matrix word never flashes in a fallback font.
+const sans = localFont({ src: "../../node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2", weight: "100 900", variable: "--font-sans" });
+const dot = localFont({ src: "../../node_modules/@fontsource-variable/doto/files/doto-latin-wght-normal.woff2", weight: "100 900", variable: "--font-dot" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
@@ -17,7 +20,7 @@ export const viewport: Viewport = { themeColor: "#d8d4cc" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${dot.variable}`}>
       <body>
         {children}
         <Suspense fallback={null}>

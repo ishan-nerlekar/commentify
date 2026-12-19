@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -154,3 +155,10 @@ export const waves = pgTable(
   },
   (t) => [primaryKey({ columns: [t.fromUser, t.toUser] }), index("waves_to").on(t.toUser)],
 );
+
+/** The worldwide charts as last fetched, so pages read them instantly instead of waiting on Apple and Spotify. */
+export const charts = pgTable("charts", {
+  kind: text("kind").primaryKey(), // "albums" | "songs"
+  items: jsonb("items").notNull().default([]),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});
