@@ -153,7 +153,12 @@ async function Personal() {
 /** The world's most-played albums this week on a wall that turns as you scroll, with their note counts here. */
 async function Rotation() {
   await io(); // live data, never part of the prerendered shell
-  const [{ items: chart, stale }, discussed] = await Promise.all([storedChart("albums"), mostDiscussed(db, 7, 100)]);
+  const [{ items: chart, stale: albumsStale }, { stale: songsStale }, discussed] = await Promise.all([
+    storedChart("albums"),
+    storedChart("songs", 0),
+    mostDiscussed(db, 7, 100),
+  ]);
+  const stale = albumsStale || songsStale; // one refresh covers both charts
   if (chart.length < 4) return stale ? <ChartRefresh /> : null;
   const notes = new Map(discussed.filter((d) => d.type === "album").map((d) => [d.id, d.count]));
   return (
