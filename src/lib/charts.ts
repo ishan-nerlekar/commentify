@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm";
-import { after } from "next/server";
 import { db, rowsOf } from "./db";
 import { search } from "./spotify/cached";
 import type { Hit } from "./spotify/search";
@@ -57,15 +56,19 @@ export function combine(charts: Entry[][]): Entry[] {
 const FRESH_HOURS = 6;
 
 /**
- * The stored chart, read instantly. When it's missing or older than FRESH_HOURS, one request (whichever claims it)
- * refreshes it after its response has gone out, so no page ever waits on Apple or Spotify.
+ * The stored chart, read instantly, and whether it's due a refresh (missing or older than FRESH_HOURS). Pages never
+ * fetch charts themselves: when it's stale they render <ChartRefresh />, whose request refreshes it in the background.
  */
-export async function storedChart(kind: Kind, limit = 12): Promise<ChartItem[]> {
+export async function storedChart(kind: Kind, limit = 12): Promise<{ items: ChartItem[]; stale: boolean }> {
   const [row] = rowsOf<{ items: ChartItem[]; stale: boolean }>(
     await db.execute(sql`select items, fetched_at < now() - make_interval(hours => ${FRESH_HOURS}) as stale from charts where kind = ${kind}`),
   );
-  if (!row || row.stale) after(() => refreshChart(kind));
-  return (row?.items ?? []).slice(0, limit);
+  return { items: (row?.items ?? []).slice(0, limit), stale: !row || row.stale };
+}
+
+/** Refreshes whichever charts are stale. Safe to call often: each refresh is claimed by one caller at a time. */
+export async function refreshStaleCharts() {
+  for (const kind of ["albums", "songs"] as const) await refreshChart(kind);
 }
 
 async function refreshChart(kind: Kind) {
@@ -83,7 +86,7 @@ async function refreshChart(kind: Kind) {
 }
 
 /** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Slow: call only in the background. */
-export async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
+async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
   // One store at a time with one retry: Apple turns away bursts, and a chart missing big markets isn't worldwide.
   const charts: Entry[][] = [];
   for (const store of STORES)

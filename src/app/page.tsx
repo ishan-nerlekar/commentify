@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Deck } from "@/components/Deck";
+import { ChartRefresh } from "@/components/ChartRefresh";
 import { Opening } from "@/components/Opening";
 import { EditPicks, ShareMine } from "@/components/Mine";
 import { Masthead } from "@/components/Masthead";
@@ -126,7 +127,7 @@ async function Personal() {
     );
 
   // Today's song first, then the week's most-discussed songs, then the world's most-played songs to fill the deck.
-  const [sotd, discussed, chart] = await Promise.all([songOfTheDay(db), mostDiscussed(db, 7, 12), storedChart("songs", 4)]);
+  const [sotd, discussed, chart] = await Promise.all([songOfTheDay(db), mostDiscussed(db, 7, 12), storedChart("songs", 4).then((c) => c.items)]);
   const rank = new Map(chart.map((c) => [c.id, c.rank]));
   const ids = [...new Set([...(sotd ? [sotd] : []), ...discussed.filter((d) => d.type === "track").map((d) => d.id), ...chart.map((c) => c.id)])].slice(0, 4);
   const tracks = await deckTracks(ids.map((trackId) => ({ trackId })));
@@ -152,19 +153,22 @@ async function Personal() {
 /** The world's most-played albums this week on a wall that turns as you scroll, with their note counts here. */
 async function Rotation() {
   await io(); // live data, never part of the prerendered shell
-  const [chart, discussed] = await Promise.all([storedChart("albums"), mostDiscussed(db, 7, 100)]);
-  if (chart.length < 4) return null;
+  const [{ items: chart, stale }, discussed] = await Promise.all([storedChart("albums"), mostDiscussed(db, 7, 100)]);
+  if (chart.length < 4) return stale ? <ChartRefresh /> : null;
   const notes = new Map(discussed.filter((d) => d.type === "album").map((d) => [d.id, d.count]));
   return (
-    <Wall
-      title="Top albums worldwide this week"
-      items={chart.map((a) => ({
-        href: `/album/${a.id}`,
-        title: a.title,
-        image: a.image,
-        caption: `NO. ${a.rank}${notes.get(a.id) ? `  ${count(notes.get(a.id)!, "note").toUpperCase()}` : ""}`,
-      }))}
-    />
+    <>
+      {stale && <ChartRefresh />}
+      <Wall
+        title="Top albums worldwide this week"
+        items={chart.map((a) => ({
+          href: `/album/${a.id}`,
+          title: a.title,
+          image: a.image,
+          caption: `NO. ${a.rank}${notes.get(a.id) ? `  ${count(notes.get(a.id)!, "note").toUpperCase()}` : ""}`,
+        }))}
+      />
+    </>
   );
 }
 
