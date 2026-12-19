@@ -83,7 +83,7 @@ async function refreshChart(kind: Kind) {
 }
 
 /** This week's most-played albums or songs worldwide, found on Spotify, in chart order. Slow: call only in the background. */
-async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
+export async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
   // One store at a time with one retry: Apple turns away bursts, and a chart missing big markets isn't worldwide.
   const charts: Entry[][] = [];
   for (const store of STORES)
@@ -99,7 +99,10 @@ async function fetchChart(kind: Kind, limit: number): Promise<ChartItem[]> {
       await new Promise((r) => setTimeout(r, 400));
     }
   // A chart missing big markets isn't worldwide: better to keep the last good one.
-  if (charts.length < STORES.length - 2) return [];
+  if (charts.length < STORES.length - 2) {
+    console.warn(`chart ${kind}: only ${charts.length} of ${STORES.length} stores answered`);
+    return [];
+  }
   const entries = combine(charts);
   // A few searches at a time, stopping once there are enough: Spotify rate-limits bursts.
   const found: ChartItem[] = [];

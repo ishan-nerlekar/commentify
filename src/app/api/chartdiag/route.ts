@@ -1,15 +1,17 @@
-// shortcut: temporary diagnosis of Apple chart fetches from the server, remove after
+import { fetchChart } from "@/lib/charts";
+
+// shortcut: temporary diagnosis of the chart refresh, remove after
 export async function GET() {
-  const out = [];
-  for (const store of ["us", "gb", "in", "br"]) {
-    const t = Date.now();
-    try {
-      const res = await fetch(`https://rss.marketingtools.apple.com/api/v2/${store}/music/most-played/25/songs.json`, { signal: AbortSignal.timeout(15000), cache: "no-store" });
-      const body = await res.text();
-      out.push({ store, status: res.status, ms: Date.now() - t, bytes: body.length });
-    } catch (e) {
-      out.push({ store, error: String(e), ms: Date.now() - t });
-    }
+  const t = Date.now();
+  const warns: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => warns.push(a.map(String).join(" ").slice(0, 200));
+  try {
+    const items = await fetchChart("songs", 12);
+    return Response.json({ ms: Date.now() - t, n: items.length, first: items.slice(0, 3), warns });
+  } catch (e) {
+    return Response.json({ ms: Date.now() - t, error: String(e), warns });
+  } finally {
+    console.warn = warn;
   }
-  return Response.json(out);
 }
